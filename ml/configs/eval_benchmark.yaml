@@ -1,0 +1,27 @@
+data_root: ml/data/raw/CheXpert-v1.0-small
+splits_dir: ml/data/splits
+checkpoint_dir: ml/artifacts/checkpoints
+artifacts_dir: ml/artifacts
+figures_dir: docs/figures
+
+batch_size: 64
+num_workers: 4
+n_bootstrap: 1000
+ece_bins: 15
+seed: 42
+
+# Strict MVP model benchmarking matrix with zero-leakage split isolation
+models:
+  densenet121_chexpert:
+    fit_calibration_on_val: true
+    eval_splits: ["internal_test", "gold_test_valid"]
+  swin_tiny_chexpert:
+    fit_calibration_on_val: true
+    eval_splits: ["internal_test", "gold_test_valid"]
+  xrv_densenet121_mimic:
+    fit_calibration_on_val: true
+    eval_splits: ["internal_test", "gold_test_valid"]
+  xrv_densenet121_chex:
+    # Pre-trained on Stanford train.csv: never touch val_split or internal_test_split
+    fit_calibration_on_val: false
+    eval_splits: ["gold_test_valid"]
