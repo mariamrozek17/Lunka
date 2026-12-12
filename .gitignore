@@ -1,0 +1,38 @@
+# Python / uv environments
+.venv/
+.uv-cache/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+dist/
+build/
+
+# ML data, checkpoints & local tracking (keep ml/data/splits/ & calibration/benchmark JSONs tracked)
+ml/data/raw/
+ml/artifacts/checkpoints/*.pt
+ml/artifacts/checkpoints/*.pth
+ml/artifacts/checkpoints/*.ckpt
+ml/mlruns/
+mlruns/
+
+# Frontend / Node.js
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+frontend/.turbo/
+*.tsbuildinfo
+
+# Environment & Secrets
+.env
+.env.local
+.env.*.local
+
+# OS & Editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
