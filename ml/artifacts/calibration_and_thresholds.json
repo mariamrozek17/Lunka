@@ -1,0 +1,143 @@
+{
+  "models": {
+    "densenet121_chexpert": {
+      "calibration_method": "platt_scaling",
+      "threshold_strategy": "youden_j",
+      "platt_params": {
+        "Atelectasis": {
+          "a": 0.9620186377873352,
+          "b": -1.335636486289541
+        },
+        "Cardiomegaly": {
+          "a": 0.9248088691967181,
+          "b": -1.582180663189897
+        },
+        "Consolidation": {
+          "a": 0.9236818361708454,
+          "b": -2.4780114323828992
+        },
+        "Edema": {
+          "a": 0.8961730659383361,
+          "b": -0.35521303121129144
+        },
+        "Pleural Effusion": {
+          "a": 1.0055658119025235,
+          "b": -0.29430944182320395
+        }
+      },
+      "youden_thresholds": {
+        "Atelectasis": 0.1969060196677718,
+        "Cardiomegaly": 0.1251642862409991,
+        "Consolidation": 0.07895920567742125,
+        "Edema": 0.24294750576089955,
+        "Pleural Effusion": 0.385512740333754
+      },
+      "f1_thresholds": {
+        "Atelectasis": 0.19781299979274833,
+        "Cardiomegaly": 0.28190597737038314,
+        "Consolidation": 0.12393759552653116,
+        "Edema": 0.323048025715081,
+        "Pleural Effusion": 0.38483006834162936
+      }
+    },
+    "swin_tiny_chexpert": {
+      "calibration_method": "platt_scaling",
+      "threshold_strategy": "youden_j",
+      "platt_params": {
+        "Atelectasis": {
+          "a": 0.8580334593431904,
+          "b": -1.3258238446049848
+        },
+        "Cardiomegaly": {
+          "a": 0.7976560801451636,
+          "b": -1.8617960834566487
+        },
+        "Consolidation": {
+          "a": 0.833066983265542,
+          "b": -2.4208337193057816
+        },
+        "Edema": {
+          "a": 0.8475669793984596,
+          "b": -0.8121866626871155
+        },
+        "Pleural Effusion": {
+          "a": 0.9274850510278044,
+          "b": -0.3227549636851224
+        }
+      },
+      "youden_thresholds": {
+        "Atelectasis": 0.19457303573827087,
+        "Cardiomegaly": 0.1398668552763617,
+        "Consolidation": 0.07120903503412314,
+        "Edema": 0.2988245687334654,
+        "Pleural Effusion": 0.4304878258475717
+      },
+      "f1_thresholds": {
+        "Atelectasis": 0.2115142343343713,
+        "Cardiomegaly": 0.3073285366779161,
+        "Consolidation": 0.11820332887640325,
+        "Edema": 0.32673955272787264,
+        "Pleural Effusion": 0.3968268773570412
+      }
+    },
+    "xrv_densenet121_mimic": {
+      "calibration_method": "platt_scaling",
+      "threshold_strategy": "youden_j",
+      "platt_params": {
+        "Atelectasis": {
+          "a": 0.18682613753664948,
+          "b": -1.57537350855951
+        },
+        "Cardiomegaly": {
+          "a": 0.4110398179405769,
+          "b": -1.8016959185607284
+        },
+        "Consolidation": {
+          "a": 0.2989449625814491,
+          "b": -2.2069711926753173
+        },
+        "Edema": {
+          "a": 0.33791287585186025,
+          "b": -0.3212728779777424
+        },
+        "Pleural Effusion": {
+          "a": 0.5857939033964472,
+          "b": -0.8019644269533241
+        }
+      },
+      "youden_thresholds": {
+        "Atelectasis": 0.16984681417738404,
+        "Cardiomegaly": 0.12062269744811943,
+        "Consolidation": 0.060102723283847165,
+        "Edema": 0.2970793999479336,
+        "Pleural Effusion": 0.42789881606028524
+      },
+      "f1_thresholds": {
+        "Atelectasis": 0.15310533815764873,
+        "Cardiomegaly": 0.12672661664508642,
+        "Consolidation": 0.07438534063701474,
+        "Edema": 0.25725207626358915,
+        "Pleural Effusion": 0.34073352322769807
+      }
+    },
+    "xrv_densenet121_chex": {
+      "calibration_method": "none_raw_sigmoid",
+      "threshold_strategy": "xrv_native_op_threshs",
+      "platt_params": null,
+      "native_op_threshs": {
+        "Atelectasis": 0.19889689981937408,
+        "Cardiomegaly": 0.1971236914396286,
+        "Consolidation": 0.05710573121905327,
+        "Edema": 0.14352169632911682,
+        "Pleural Effusion": 0.2721267640590668
+      },
+      "baseline_05_thresholds": {
+        "Atelectasis": 0.5,
+        "Cardiomegaly": 0.5,
+        "Consolidation": 0.5,
+        "Edema": 0.5,
+        "Pleural Effusion": 0.5
+      }
+    }
+  }
+}

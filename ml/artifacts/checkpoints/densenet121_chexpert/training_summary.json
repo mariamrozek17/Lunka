@@ -1,0 +1,156 @@
+{
+  "run_id": "10708dc98e0b45e5b10842dcbadd930b",
+  "model_id": "densenet121_chexpert",
+  "device": "cuda",
+  "best_epoch": 5,
+  "best_val_macro_auroc": 0.8129254097466315,
+  "best_checkpoint_path": "ml\\artifacts\\checkpoints\\densenet121_chexpert\\best.pt",
+  "peak_vram_mb": 4225.76,
+  "epochs_completed": 9,
+  "history": [
+    {
+      "epoch": 1,
+      "stage": 1,
+      "train_loss": 0.9655357966209644,
+      "val_loss": 0.8748390640008165,
+      "val_macro_auroc": 0.6961447706927327,
+      "per_class_auroc": {
+        "Atelectasis": 0.6216997139783957,
+        "Cardiomegaly": 0.7019983502257323,
+        "Consolidation": 0.6431286257197568,
+        "Edema": 0.7606931904967938,
+        "Pleural Effusion": 0.7532039730429851
+      },
+      "epoch_time_s": 438.102,
+      "peak_vram_mb": 387.32
+    },
+    {
+      "epoch": 2,
+      "stage": 2,
+      "train_loss": 0.869995028515931,
+      "val_loss": 0.7447228493747451,
+      "val_macro_auroc": 0.7973918282536034,
+      "per_class_auroc": {
+        "Atelectasis": 0.6944206423015574,
+        "Cardiomegaly": 0.8529767086113993,
+        "Consolidation": 0.7311390116159864,
+        "Edema": 0.8350895936366249,
+        "Pleural Effusion": 0.8733331851024495
+      },
+      "epoch_time_s": 600.15,
+      "peak_vram_mb": 4225.76
+    },
+    {
+      "epoch": 3,
+      "stage": 2,
+      "train_loss": 0.8057048529922488,
+      "val_loss": 0.7244052259384975,
+      "val_macro_auroc": 0.8086394637286481,
+      "per_class_auroc": {
+        "Atelectasis": 0.7017060602602441,
+        "Cardiomegaly": 0.8714119911018914,
+        "Consolidation": 0.7523063518316623,
+        "Edema": 0.8381423365615361,
+        "Pleural Effusion": 0.8796305788879073
+      },
+      "epoch_time_s": 594.896,
+      "peak_vram_mb": 4225.76
+    },
+    {
+      "epoch": 4,
+      "stage": 2,
+      "train_loss": 0.7852072867326086,
+      "val_loss": 0.7220446837640053,
+      "val_macro_auroc": 0.8097822452165847,
+      "per_class_auroc": {
+        "Atelectasis": 0.6993121978222288,
+        "Cardiomegaly": 0.870515662850174,
+        "Consolidation": 0.7517605578793705,
+        "Edema": 0.844375756637616,
+        "Pleural Effusion": 0.8829470508935348
+      },
+      "epoch_time_s": 595.043,
+      "peak_vram_mb": 4225.76
+    },
+    {
+      "epoch": 5,
+      "stage": 2,
+      "train_loss": 0.7685387038825596,
+      "val_loss": 0.7277507202210279,
+      "val_macro_auroc": 0.8129254097466315,
+      "per_class_auroc": {
+        "Atelectasis": 0.7066070784021417,
+        "Cardiomegaly": 0.867506256135237,
+        "Consolidation": 0.7585818913954343,
+        "Edema": 0.8456282478129015,
+        "Pleural Effusion": 0.8863035749874432
+      },
+      "epoch_time_s": 591.104,
+      "peak_vram_mb": 4225.76
+    },
+    {
+      "epoch": 6,
+      "stage": 2,
+      "train_loss": 0.7487321223039998,
+      "val_loss": 0.7236255003527163,
+      "val_macro_auroc": 0.812190598458274,
+      "per_class_auroc": {
+        "Atelectasis": 0.7087173074827775,
+        "Cardiomegaly": 0.8705849917233361,
+        "Consolidation": 0.7482458527686404,
+        "Edema": 0.8465078438106227,
+        "Pleural Effusion": 0.8868969965059937
+      },
+      "epoch_time_s": 586.88,
+      "peak_vram_mb": 4225.76
+    },
+    {
+      "epoch": 7,
+      "stage": 2,
+      "train_loss": 0.7267815657661132,
+      "val_loss": 0.7384993702478376,
+      "val_macro_auroc": 0.8115079696636929,
+      "per_class_auroc": {
+        "Atelectasis": 0.711868205437767,
+        "Cardiomegaly": 0.8664066243328364,
+        "Consolidation": 0.7463490820867855,
+        "Edema": 0.8462973643782343,
+        "Pleural Effusion": 0.8866185720828421
+      },
+      "epoch_time_s": 585.289,
+      "peak_vram_mb": 4225.76
+    },
+    {
+      "epoch": 8,
+      "stage": 2,
+      "train_loss": 0.7020888175240425,
+      "val_loss": 0.7517957774852323,
+      "val_macro_auroc": 0.8087982636757994,
+      "per_class_auroc": {
+        "Atelectasis": 0.7108157502425685,
+        "Cardiomegaly": 0.8646481250493321,
+        "Consolidation": 0.7391123493538121,
+        "Edema": 0.8432594003945785,
+        "Pleural Effusion": 0.8861556933387059
+      },
+      "epoch_time_s": 591.758,
+      "peak_vram_mb": 4225.76
+    },
+    {
+      "epoch": 9,
+      "stage": 2,
+      "train_loss": 0.6776437500763618,
+      "val_loss": 0.7851281738728794,
+      "val_macro_auroc": 0.801822840395997,
+      "per_class_auroc": {
+        "Atelectasis": 0.7085754327115973,
+        "Cardiomegaly": 0.8541205030032784,
+        "Consolidation": 0.7203301203596469,
+        "Edema": 0.8409326488627332,
+        "Pleural Effusion": 0.8851554970427291
+      },
+      "epoch_time_s": 620.922,
+      "peak_vram_mb": 4225.76
+    }
+  ]
+}
