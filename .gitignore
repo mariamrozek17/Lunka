@@ -13,9 +13,9 @@ build/
 
 # ML data, checkpoints & local tracking (keep ml/data/splits/ & calibration/benchmark JSONs tracked)
 ml/data/raw/
-ml/artifacts/checkpoints/*.pt
-ml/artifacts/checkpoints/*.pth
-ml/artifacts/checkpoints/*.ckpt
+ml/artifacts/checkpoints/**/*.pt
+ml/artifacts/checkpoints/**/*.pth
+ml/artifacts/checkpoints/**/*.ckpt
 ml/mlruns/
 mlruns/
 
