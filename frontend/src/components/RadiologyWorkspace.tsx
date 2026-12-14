@@ -1,19 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  AlertOctagon,
-  Loader2,
-  RefreshCw,
-  ScanLine,
-  Stethoscope,
-} from "lucide-react";
-import { ConfidenceChart } from "@/components/ConfidenceChart";
+import { Loader2, RefreshCw } from "lucide-react";
 import { DescriptionPanel } from "@/components/DescriptionPanel";
 import { useDisclaimer } from "@/components/DisclaimerContext";
 import { DisclaimerConsentModal } from "@/components/DisclaimerConsentModal";
+import { FindingsMatrix } from "@/components/FindingsMatrix";
 import { GradCamViewer } from "@/components/GradCamViewer";
-import { InferenceTelemetryBar } from "@/components/InferenceTelemetryBar";
 import { ModelSelector } from "@/components/ModelSelector";
 import { OodWarningAlert } from "@/components/OodWarningAlert";
 import { XRayDropzone } from "@/components/XRayDropzone";
@@ -24,12 +17,19 @@ import {
   fetchHealth,
   fetchModels,
 } from "@/lib/api";
+import {
+  SAMPLE_PRESETS,
+  fetchSamplePresetFile,
+  validateClientXRayFile,
+} from "@/lib/samples";
+import { cn } from "@/lib/utils";
 import type {
   AnalyzeResponse,
   ExplainClassesMode,
   HealthResponse,
   HeatmapColormap,
   ModelInfo,
+  SamplePreset,
 } from "@/types/analysis";
 
 const DEFAULT_MODEL_ID = "swin_tiny_chexpert";
@@ -56,14 +56,20 @@ export function RadiologyWorkspace() {
   const [explainClasses, setExplainClasses] = useState<ExplainClassesMode>("positive_or_top1");
   const [colormap, setColormap] = useState<HeatmapColormap>("inferno");
 
+  // Viewer overlay controls (shared with keyboard shortcuts)
+  const [showOverlay, setShowOverlay] = useState<boolean>(true);
+  const [showZoneGrid, setShowZoneGrid] = useState<boolean>(false);
+
   // Active analysis & pathology inspection state
   const [analysis, setAnalysis] = useState<AnalyzeResponse | null>(null);
   const [selectedPathology, setSelectedPathology] = useState<string>("Pleural Effusion");
   const [isAnalyzing, setIsAnalyzing] = useState<boolean>(false);
   const [isUpgradingAll, setIsUpgradingAll] = useState<boolean>(false);
+  const [loadingPresetId, setLoadingPresetId] = useState<string | null>(null);
+  const [inspectorUploadError, setInspectorUploadError] = useState<string | null>(null);
   const [apiError, setApiError] = useState<ApiErrorDisplay | null>(null);
 
-  // Concurrency & cancellation tracking for rapid model/colormap switches
+  const inspectorInputRef = useRef<HTMLInputElement | null>(null);
   const analyzeAbortRef = useRef<AbortController | null>(null);
   const analyzeSeqRef = useRef<number>(0);
 
@@ -101,7 +107,7 @@ export function RadiologyWorkspace() {
       const detail =
         err instanceof Error ? err.message : "Connection refused by inference backend.";
       setBackendOfflineError(
-        `Unable to reach FastAPI inference service at ${API_BASE_URL} (${detail}). Ensure uvicorn is running and retry.`,
+        `Unable to reach FastAPI service at ${API_BASE_URL} (${detail}).`,
       );
     },
     [setDisclaimer],
@@ -162,6 +168,7 @@ export function RadiologyWorkspace() {
       setIsAnalyzing(true);
       setIsUpgradingAll(params.upgradingAll);
       setApiError(null);
+      setInspectorUploadError(null);
 
       try {
         const resp = await analyzeXRay({
@@ -234,18 +241,21 @@ export function RadiologyWorkspace() {
     [setDisclaimer],
   );
 
-  const handleFileSelected = (file: File, presetId: string | null) => {
-    setSelectedFile(file);
-    setActivePresetId(presetId);
-    void executeAnalysis({
-      file,
-      modelId: selectedModelId,
-      explainMode: explainClasses,
-      cmap: colormap,
-      preservePathology: null,
-      upgradingAll: false,
-    });
-  };
+  const handleFileSelected = useCallback(
+    (file: File, presetId: string | null) => {
+      setSelectedFile(file);
+      setActivePresetId(presetId);
+      void executeAnalysis({
+        file,
+        modelId: selectedModelId,
+        explainMode: explainClasses,
+        cmap: colormap,
+        preservePathology: null,
+        upgradingAll: false,
+      });
+    },
+    [colormap, executeAnalysis, explainClasses, selectedModelId],
+  );
 
   const handleSelectModel = (nextModelId: string) => {
     if (nextModelId === selectedModelId) return;
@@ -292,24 +302,51 @@ export function RadiologyWorkspace() {
     }
   };
 
-  const handleSelectPathology = (pathology: string) => {
-    setSelectedPathology(pathology);
-    if (
-      analysis &&
-      !analysis.explainability.heatmaps[pathology] &&
-      explainClasses === "positive_or_top1" &&
-      selectedFile
-    ) {
-      setExplainClasses("all");
-      void executeAnalysis({
-        file: selectedFile,
-        modelId: selectedModelId,
-        explainMode: "all",
-        cmap: colormap,
-        preservePathology: pathology,
-        upgradingAll: true,
-      });
+  const handleSelectPathology = useCallback(
+    (pathology: string) => {
+      setSelectedPathology(pathology);
+      if (
+        analysis &&
+        !analysis.explainability.heatmaps[pathology] &&
+        explainClasses === "positive_or_top1" &&
+        selectedFile
+      ) {
+        setExplainClasses("all");
+        void executeAnalysis({
+          file: selectedFile,
+          modelId: selectedModelId,
+          explainMode: "all",
+          cmap: colormap,
+          preservePathology: pathology,
+          upgradingAll: true,
+        });
+      }
+    },
+    [analysis, colormap, executeAnalysis, explainClasses, selectedFile, selectedModelId],
+  );
+
+  const handleInspectorPreset = async (preset: SamplePreset) => {
+    if (isAnalyzing || loadingPresetId) return;
+    setInspectorUploadError(null);
+    setLoadingPresetId(preset.id);
+    try {
+      const file = await fetchSamplePresetFile(preset);
+      handleFileSelected(file, preset.id);
+    } catch {
+      setInspectorUploadError(`Failed to load "${preset.label}".`);
+    } finally {
+      setLoadingPresetId(null);
     }
+  };
+
+  const handleInspectorUpload = (file: File) => {
+    const err = validateClientXRayFile(file);
+    if (err) {
+      setInspectorUploadError(err);
+      return;
+    }
+    setInspectorUploadError(null);
+    handleFileSelected(file, null);
   };
 
   const handleRetryAnalysis = () => {
@@ -324,76 +361,48 @@ export function RadiologyWorkspace() {
     });
   };
 
-  const activeModelDisplayName =
-    analysis?.model_used.display_name ??
-    models.find((m) => m.model_id === selectedModelId)?.display_name ??
-    selectedModelId;
+  // Keyboard shortcuts: H (heatmap), G (zone grid), 1-5 (select pathology row)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (document.querySelector('[role="dialog"]')) return;
+
+      const target = e.target as HTMLElement | null;
+      if (target) {
+        const tag = target.tagName;
+        if (tag === "SELECT" || tag === "TEXTAREA") return;
+        if (tag === "INPUT" && (target as HTMLInputElement).type !== "range") return;
+        if (target.isContentEditable) return;
+      }
+
+      if (!analysis) return;
+
+      const key = e.key.toLowerCase();
+      if (key === "h") {
+        e.preventDefault();
+        setShowOverlay((prev) => !prev);
+      } else if (key === "g") {
+        e.preventDefault();
+        setShowZoneGrid((prev) => !prev);
+      } else if (key >= "1" && key <= "5") {
+        const idx = Number(key) - 1;
+        const pred = analysis.predictions[idx];
+        if (pred) {
+          e.preventDefault();
+          handleSelectPathology(pred.pathology);
+        }
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [analysis, handleSelectPathology]);
 
   return (
-    <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-4 px-4 py-5 sm:px-6">
+    <div className="flex flex-1 min-h-0 flex-col bg-[#09090B]">
       <DisclaimerConsentModal />
 
-      {/* Workspace Header */}
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-sky-500/30 bg-sky-500/10 text-sky-400">
-            <Stethoscope className="h-5 w-5" />
-          </div>
-          <div>
-            <h1 className="text-lg font-semibold tracking-tight text-slate-100 sm:text-xl">
-              Lunka — Chest X-Ray Neural Network Analysis Workspace
-            </h1>
-            <p className="text-xs text-slate-400">
-              Multi-label CheXpert pathology classification, post-hoc Platt probability calibration,
-              and 512×512 Grad-CAM++ spatial explainability
-            </p>
-          </div>
-        </div>
-
-        {isAnalyzing && (
-          <div
-            role="status"
-            data-testid="analyzing-status-pill"
-            className="inline-flex items-center gap-2 rounded-full border border-sky-500/40 bg-sky-950/70 px-3.5 py-1.5 text-xs font-medium text-sky-200"
-          >
-            <Loader2 className="h-3.5 w-3.5 animate-spin text-sky-400" />
-            <span>
-              {isUpgradingAll
-                ? "Generating all 5 Grad-CAM++ overlays..."
-                : `Running ${activeModelDisplayName}...`}
-            </span>
-          </div>
-        )}
-      </header>
-
-      {/* Backend Connectivity Alert */}
-      {backendOfflineError && (
-        <div
-          role="alert"
-          data-testid="backend-offline-banner"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-500/40 bg-red-950/50 px-4 py-3 text-xs text-red-200"
-        >
-          <div className="flex items-start gap-2.5">
-            <AlertOctagon className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
-            <div>
-              <p className="font-semibold text-red-100">Backend Service Unreachable</p>
-              <p className="mt-0.5 text-red-200/90">{backendOfflineError}</p>
-            </div>
-          </div>
-          <button
-            type="button"
-            data-testid="retry-backend-btn"
-            disabled={isBootstrapping}
-            onClick={handleRetryBackend}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-red-400/40 bg-red-900/60 px-3 py-1.5 text-xs font-semibold text-red-100 transition hover:bg-red-800/70 disabled:opacity-60"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${isBootstrapping ? "animate-spin" : ""}`} />
-            Retry Connection
-          </button>
-        </div>
-      )}
-
-      {/* Top Model & Grad-CAM++ Control Bar */}
+      {/* 1. Ultra-Slim Top Workstation Chrome (~44px) */}
       <ModelSelector
         models={models}
         selectedModelId={selectedModelId}
@@ -403,113 +412,198 @@ export function RadiologyWorkspace() {
         colormap={colormap}
         onColormapChange={handleColormapChange}
         health={health}
+        totalLatencyMs={analysis?.inference_metadata.total_latency_ms ?? null}
+        isAnalyzing={isAnalyzing}
         disabled={isBootstrapping && models.length === 0}
       />
 
-      {/* Structured API Error Banner */}
-      {apiError && (
+      {/* Offline Backend Error Strip */}
+      {backendOfflineError && (
         <div
           role="alert"
-          data-testid="analyze-api-error"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-500/40 bg-red-950/55 px-4 py-3 text-xs text-red-100"
+          data-testid="backend-offline-banner"
+          className="flex flex-wrap items-center justify-between gap-2 border-b border-[#EF4444]/35 bg-[#1A0D0E] px-4 py-1.5 text-[11px] text-red-200"
         >
-          <div className="flex items-start gap-2.5">
-            <AlertOctagon className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="rounded bg-red-500/25 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-red-200">
-                  {apiError.code}
-                </span>
-                <span className="font-medium">{apiError.message}</span>
-              </div>
-              {apiError.requestId && (
-                <p className="mt-1 font-mono text-[11px] text-red-300/80">
-                  Request ID: {apiError.requestId}
-                </p>
-              )}
-            </div>
-          </div>
-
-          {selectedFile && (
-            <button
-              type="button"
-              data-testid="retry-analyze-btn"
-              onClick={handleRetryAnalysis}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-red-400/40 bg-red-900/60 px-3 py-1.5 text-xs font-semibold text-red-100 transition hover:bg-red-800/70"
-            >
-              <RefreshCw className="h-3.5 w-3.5" />
-              Retry Analysis
-            </button>
-          )}
+          <span className="font-mono">{backendOfflineError}</span>
+          <button
+            type="button"
+            data-testid="retry-backend-btn"
+            disabled={isBootstrapping}
+            onClick={handleRetryBackend}
+            className="inline-flex items-center gap-1.5 rounded border border-red-400/40 bg-red-950/70 px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.08em] text-red-100 hover:bg-red-900/70 disabled:opacity-50"
+          >
+            <RefreshCw className={cn("h-3 w-3", isBootstrapping && "animate-spin")} />
+            Retry
+          </button>
         </div>
       )}
 
-      {/* Main 2-Column Clinical Radiology Grid */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start">
-        {/* Left Column: Image Input + 512x512 Radiograph & Grad-CAM++ Lightbox */}
-        <div className="flex flex-col gap-4 lg:col-span-6">
-          <XRayDropzone
-            activeFilename={selectedFile?.name ?? null}
-            activePresetId={activePresetId}
-            isLoading={isAnalyzing}
-            onFileSelected={handleFileSelected}
-          />
-
+      {/* Main Split Workstation (Locked Viewport on Desktop, Stacked on Mobile) */}
+      <main className="flex flex-1 min-h-0 flex-col lg:flex-row">
+        {/* Left Main Lightbox (~62% width, pure #000000) */}
+        <div className="relative flex flex-1 min-h-0 flex-col bg-black lg:min-w-0">
           {analysis ? (
             <GradCamViewer
+              requestId={analysis.request_id}
+              modelUsed={analysis.model_used}
               inputMetadata={analysis.input_metadata}
               explainability={analysis.explainability}
+              inferenceMetadata={analysis.inference_metadata}
               predictions={analysis.predictions}
               selectedPathology={selectedPathology}
-              onSelectPathology={handleSelectPathology}
-              isUpgradingAll={isUpgradingAll}
+              showOverlay={showOverlay}
+              onToggleOverlay={() => setShowOverlay((prev) => !prev)}
+              showZoneGrid={showZoneGrid}
+              onToggleZoneGrid={() => setShowZoneGrid((prev) => !prev)}
+              isAnalyzing={isAnalyzing}
+              onReplaceFile={(file) => handleFileSelected(file, null)}
             />
           ) : isAnalyzing ? (
             <div
               data-testid="viewer-loading-skeleton"
-              className="flex aspect-square w-full flex-col items-center justify-center rounded-2xl border border-slate-800 bg-[#111827] p-8 text-center shadow-md"
+              className="flex flex-1 min-h-[380px] flex-col items-center justify-center bg-black p-8 text-center"
             >
-              <Loader2 className="mb-3 h-8 w-8 animate-spin text-sky-400" />
-              <p className="text-sm font-semibold text-slate-200">
-                Running Neural Network Inference &amp; Grad-CAM++
+              <Loader2 className="mb-3 h-6 w-6 animate-spin text-[#F4F4F5]" />
+              <p className="font-mono text-xs uppercase tracking-[0.12em] text-[#F4F4F5]">
+                Running Inference &amp; Grad-CAM++
               </p>
-              <p className="mt-1 max-w-sm text-xs text-slate-400">
-                Computing calibrated multi-label probabilities and 512×512 spatial activation
-                overlays in volatile memory...
+              <p className="mt-1 font-mono text-[11px] text-[#71717A]">
+                Volatile RAM preprocessing · calibrated forward pass · 512×512 overlay
               </p>
             </div>
           ) : (
-            <div
-              data-testid="workspace-empty-state"
-              className="flex min-h-[340px] flex-col items-center justify-center rounded-2xl border border-slate-800/90 bg-[#111827]/70 p-8 text-center"
-            >
-              <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-slate-700 bg-slate-900 text-sky-400">
-                <ScanLine className="h-6 w-6" />
-              </div>
-              <h2 className="text-sm font-semibold text-slate-200">
-                No Chest Radiograph Loaded
-              </h2>
-              <p className="mt-1.5 max-w-md text-xs leading-relaxed text-slate-400">
-                Upload a frontal PNG/JPEG chest X-ray above or select one of the three
-                radiologist-consensus validation presets to inspect calibrated predictions,
-                operating thresholds, Grad-CAM++ spatial heatmaps, and the structured XAI summary.
-              </p>
-            </div>
+            <XRayDropzone
+              activeFilename={selectedFile?.name ?? null}
+              activePresetId={activePresetId}
+              isLoading={isAnalyzing}
+              onFileSelected={handleFileSelected}
+            />
           )}
         </div>
 
-        {/* Right Column: OOD Warnings, Calibrated Confidence Bars & Deterministic Report */}
-        <div className="flex flex-col gap-4 lg:col-span-6">
+        {/* Right Clinical Inspector Sidebar (~38% / 420-460px, independently scrollable) */}
+        <aside
+          aria-label="Clinical Findings Inspector"
+          className="pacs-scroll flex w-full shrink-0 flex-col border-t border-[#222225] bg-[#09090B] lg:w-[430px] xl:w-[460px] lg:border-t-0 lg:border-l lg:overflow-y-auto"
+        >
+          {/* Compact Top Preset / Upload Strip when radiograph is loaded */}
+          {analysis && (
+            <div className="border-b border-[#222225] bg-[#111113] px-4 py-2.5">
+              <div className="mb-1.5 flex items-center justify-between gap-2">
+                <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#71717A]">
+                  Study Input
+                </span>
+                <span className="truncate font-mono text-[10px] text-[#A1A1AA]">
+                  {selectedFile?.name ?? analysis.input_metadata.filename}
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {SAMPLE_PRESETS.map((preset) => {
+                  const isActive = activePresetId === preset.id;
+                  const isFetching = loadingPresetId === preset.id;
+                  const compactLabel =
+                    preset.id === "cardiomegaly_edema"
+                      ? "Cardio + Edema"
+                      : preset.id === "normal"
+                        ? "Normal"
+                        : preset.label;
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      title={preset.subtitle}
+                      disabled={isAnalyzing || Boolean(loadingPresetId)}
+                      data-testid={`sample-preset-${preset.id}`}
+                      onClick={() => void handleInspectorPreset(preset)}
+                      className={cn(
+                        "flex-1 whitespace-nowrap rounded border px-2 py-1 font-mono text-[10px] transition",
+                        isActive
+                          ? "border-[#F4F4F5] bg-[#1F1F24] text-[#F4F4F5]"
+                          : "border-[#222225] bg-[#09090B] text-[#A1A1AA] hover:border-[#3F3F46] hover:text-[#F4F4F5]",
+                        (isAnalyzing || Boolean(loadingPresetId)) && "cursor-not-allowed opacity-50",
+                      )}
+                    >
+                      {isFetching ? "..." : compactLabel}
+                    </button>
+                  );
+                })}
+                <input
+                  ref={inspectorInputRef}
+                  type="file"
+                  accept="image/png,image/jpeg,.png,.jpg,.jpeg"
+                  data-testid="xray-file-input"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) {
+                      handleInspectorUpload(file);
+                    }
+                    e.target.value = "";
+                  }}
+                />
+                <button
+                  type="button"
+                  disabled={isAnalyzing}
+                  data-testid="inspector-upload-btn"
+                  onClick={() => inspectorInputRef.current?.click()}
+                  className="shrink-0 rounded border border-[#27272A] bg-[#18181B] px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.08em] text-[#F4F4F5] transition hover:border-[#52525B] disabled:opacity-50"
+                >
+                  Upload
+                </button>
+              </div>
+              {inspectorUploadError && (
+                <p
+                  role="alert"
+                  className="mt-1.5 font-mono text-[10px] text-[#EF4444]"
+                >
+                  {inspectorUploadError}
+                </p>
+              )}
+            </div>
+          )}
+
+          {/* Structured Analyze API Error Strip */}
+          {apiError && (
+            <div
+              role="alert"
+              data-testid="analyze-api-error"
+              className="flex flex-wrap items-center justify-between gap-2 border-b border-[#EF4444]/40 bg-[#1A0D0E] px-4 py-2.5 text-[11px] text-red-200"
+            >
+              <div>
+                <span className="mr-2 border border-[#EF4444]/40 bg-red-500/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#EF4444]">
+                  {apiError.code}
+                </span>
+                <span>{apiError.message}</span>
+                {apiError.requestId && (
+                  <p className="mt-0.5 font-mono text-[10px] text-red-300/75">
+                    REQ {apiError.requestId}
+                  </p>
+                )}
+              </div>
+              {selectedFile && (
+                <button
+                  type="button"
+                  data-testid="retry-analyze-btn"
+                  onClick={handleRetryAnalysis}
+                  className="rounded border border-red-400/40 bg-red-950/70 px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.08em] text-red-100 hover:bg-red-900/70"
+                >
+                  Retry
+                </button>
+              )}
+            </div>
+          )}
+
           {analysis ? (
             <>
               <OodWarningAlert warnings={analysis.quality_warnings} />
 
-              <ConfidenceChart
+              <FindingsMatrix
                 predictions={analysis.predictions}
                 calibrationMethod={analysis.inference_metadata.calibration_method}
                 thresholdStrategy={analysis.inference_metadata.threshold_strategy}
                 selectedPathology={selectedPathology}
                 onSelectPathology={handleSelectPathology}
+                isUpgradingAll={isUpgradingAll}
               />
 
               <DescriptionPanel
@@ -519,48 +613,49 @@ export function RadiologyWorkspace() {
               />
             </>
           ) : isAnalyzing ? (
-            <div className="space-y-4">
-              <div className="h-64 animate-pulse rounded-2xl border border-slate-800 bg-[#111827] p-4" />
-              <div className="h-56 animate-pulse rounded-2xl border border-slate-800 bg-[#111827] p-4" />
+            <div className="divide-y divide-[#222225]">
+              <div className="px-4 py-6 font-mono text-[11px] text-[#71717A]">
+                COMPUTING CALIBRATED PROBABILITIES &amp; GRAD-CAM++...
+              </div>
+              <div className="space-y-3 p-4">
+                <div className="h-6 animate-pulse bg-[#111113]" />
+                <div className="h-6 animate-pulse bg-[#111113]" />
+                <div className="h-6 animate-pulse bg-[#111113]" />
+                <div className="h-6 animate-pulse bg-[#111113]" />
+                <div className="h-6 animate-pulse bg-[#111113]" />
+              </div>
             </div>
           ) : (
-            <div className="rounded-2xl border border-slate-800/90 bg-[#111827]/70 p-6 text-xs leading-relaxed text-slate-400">
-              <h3 className="mb-2 text-sm font-semibold text-slate-200">
-                Clinical Evaluation &amp; Explainability Workflow
-              </h3>
-              <ol className="list-decimal space-y-2 pl-4">
-                <li>
-                  <strong className="text-slate-200">Select Backbone:</strong> Switch seamlessly
-                  between fine-tuned{" "}
-                  <span className="font-mono text-slate-300">Swin-Tiny ViT</span>,{" "}
-                  <span className="font-mono text-slate-300">DenseNet-121</span>, and the external{" "}
-                  <span className="font-mono text-slate-300">TorchXRayVision</span> reference model.
-                </li>
-                <li>
-                  <strong className="text-slate-200">Inspect Calibrated Probabilities:</strong>{" "}
-                  Compare post-hoc Platt-scaled probabilities against per-class Youden&apos;s J
-                  operating thresholds across the 5 CheXpert competition pathologies.
-                </li>
-                <li>
-                  <strong className="text-slate-200">Audit Spatial Focus:</strong> Blend 512×512
-                  RGBA Grad-CAM++ overlays at 60 FPS client-side and verify anatomical zone
-                  alignment against the deterministic structured report.
-                </li>
-              </ol>
+            <div className="divide-y divide-[#222225] text-[11px]">
+              <div className="px-4 py-3">
+                <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#71717A]">
+                  Workstation Status
+                </p>
+                <p className="mt-1 text-xs text-[#A1A1AA]">
+                  Awaiting chest radiograph input from dropzone or validation preset.
+                </p>
+              </div>
+              <div className="px-4 py-3 font-mono text-[10px] leading-relaxed text-[#71717A]">
+                <p className="mb-1.5 font-semibold uppercase tracking-[0.12em] text-[#A1A1AA]">
+                  Bounded Pathology Scope
+                </p>
+                <p>Atelectasis · Cardiomegaly · Consolidation · Edema · Pleural Effusion</p>
+              </div>
+              <div className="px-4 py-3 font-mono text-[10px] leading-relaxed text-[#71717A]">
+                <p className="mb-1.5 font-semibold uppercase tracking-[0.12em] text-[#A1A1AA]">
+                  Keyboard Shortcuts
+                </p>
+                <div className="grid grid-cols-2 gap-1">
+                  <span>[H] Toggle Heatmap</span>
+                  <span>[G] Toggle 6-Zone Grid</span>
+                  <span>[1–5] Select Target Class</span>
+                  <span>[RAM] Zero Disk Storage</span>
+                </div>
+              </div>
             </div>
           )}
-        </div>
-      </div>
-
-      {/* Bottom Full-Width Inference Telemetry Strip */}
-      {analysis && (
-        <InferenceTelemetryBar
-          requestId={analysis.request_id}
-          timestampUtc={analysis.timestamp_utc}
-          modelUsed={analysis.model_used}
-          metadata={analysis.inference_metadata}
-        />
-      )}
-    </main>
+        </aside>
+      </main>
+    </div>
   );
 }

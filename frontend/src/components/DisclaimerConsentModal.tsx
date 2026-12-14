@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useSyncExternalStore } from "react";
-import { AlertTriangle, CheckCircle2 } from "lucide-react";
 
 const CONSENT_STORAGE_KEY = "lunka_consent_v1";
 const emptySubscribe = () => () => undefined;
@@ -41,59 +40,55 @@ export function DisclaimerConsentModal({ onConsentAccepted }: DisclaimerConsentM
       aria-modal="true"
       aria-labelledby="consent-modal-title"
       data-testid="disclaimer-consent-modal"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4 backdrop-blur-sm"
     >
-      <div className="w-full max-w-lg rounded-2xl border border-slate-700 bg-[#111827] p-6 shadow-2xl">
-        <div className="mb-4 flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/15 text-amber-400">
-            <AlertTriangle className="h-5 w-5" />
-          </div>
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-amber-400">
-              Mandatory Safety &amp; Ethics Gate
-            </p>
-            <h2 id="consent-modal-title" className="text-lg font-semibold text-slate-100">
-              Research &amp; Educational Workspace Only
-            </h2>
-          </div>
+      <div className="w-full max-w-lg rounded border border-[#222225] bg-[#111113] p-6">
+        <div className="mb-4 border-b border-[#222225] pb-3">
+          <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#F59E0B]">
+            Mandatory Safety &amp; Ethics Gate
+          </p>
+          <h2 id="consent-modal-title" className="mt-1 text-base font-semibold text-[#F4F4F5]">
+            LUNKA · Research &amp; Educational PACS Workstation
+          </h2>
         </div>
 
-        <div className="space-y-3 text-sm leading-relaxed text-slate-300">
+        <div className="space-y-3 text-xs leading-relaxed text-[#A1A1AA]">
           <p>
-            This application demonstrates experimental deep neural networks (
-            <span className="font-mono text-xs text-slate-200">DenseNet-121</span>,{" "}
-            <span className="font-mono text-xs text-slate-200">Swin-Tiny ViT</span>, and{" "}
-            <span className="font-mono text-xs text-slate-200">TorchXRayVision</span>) for
-            academic thesis research.
+            This workstation runs experimental deep neural networks (
+            <span className="font-mono text-[#F4F4F5]">DenseNet-121</span>,{" "}
+            <span className="font-mono text-[#F4F4F5]">Swin-Tiny ViT</span>, and{" "}
+            <span className="font-mono text-[#F4F4F5]">TorchXRayVision</span>) strictly for
+            academic thesis demonstration.
           </p>
-          <ul className="list-disc space-y-2 pl-5 text-xs text-slate-300">
+          <ul className="space-y-2 border border-[#222225] bg-[#09090B] p-3 text-[11px] leading-relaxed">
             <li>
-              <strong>Non-Diagnostic Output:</strong> This tool is <strong>not</strong> a
-              certified medical device (not FDA-cleared or EU MDR CE-marked) and must never be
-              used for clinical diagnosis, triage, or patient treatment decisions.
+              <strong className="text-[#F4F4F5]">NON-DIAGNOSTIC OUTPUT:</strong> Not a certified
+              medical device (not FDA-cleared or EU MDR CE-marked). Never use for clinical triage,
+              diagnosis, or patient care.
             </li>
             <li>
-              <strong>No Protected Health Information (PHI):</strong> Upload only de-identified
-              research radiographs. Uploaded images are analyzed strictly in volatile memory and
-              are never persisted to disk.
+              <strong className="text-[#F4F4F5]">NO PROTECTED HEALTH INFORMATION (PHI):</strong>{" "}
+              Upload only de-identified radiographs. Images are processed strictly in volatile
+              memory and never persisted to disk.
             </li>
             <li>
-              <strong>Bounded 5-Pathology Scope:</strong> Predictions evaluate only{" "}
-              <em>Atelectasis, Cardiomegaly, Consolidation, Edema,</em> and{" "}
-              <em>Pleural Effusion</em>.
+              <strong className="text-[#F4F4F5]">BOUNDED 5-CLASS SCOPE:</strong> Evaluates only{" "}
+              <span className="font-mono text-[#F4F4F5]">
+                Atelectasis, Cardiomegaly, Consolidation, Edema, Pleural Effusion
+              </span>
+              .
             </li>
           </ul>
         </div>
 
-        <div className="mt-6 flex justify-end">
+        <div className="mt-5 flex justify-end">
           <button
             type="button"
             data-testid="consent-accept-btn"
             onClick={handleAccept}
-            className="inline-flex items-center gap-2 rounded-xl bg-sky-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-400"
+            className="rounded bg-[#F4F4F5] px-4 py-2 text-xs font-semibold text-[#09090B] transition hover:bg-white focus:outline-none focus:ring-2 focus:ring-[#A1A1AA]"
           >
-            <CheckCircle2 className="h-4 w-4" />
-            I Understand — Enter Research Workspace
+            Acknowledge &amp; Enter Workstation
           </button>
         </div>
       </div>

@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Copy, FileText, ShieldAlert } from "lucide-react";
 import type { Description, Disclaimer } from "@/types/analysis";
 
 interface DescriptionPanelProps {
@@ -46,71 +45,52 @@ export function DescriptionPanel({
   };
 
   return (
-    <section
-      aria-label="Automated XAI-Grounded Clinical Description"
-      data-testid="description-panel"
-      className="rounded-2xl border border-slate-800 bg-[#111827] p-4 shadow-md"
-    >
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <FileText className="h-4 w-4 text-sky-400" />
-          <h3 className="text-sm font-semibold text-slate-100">
-            Automated XAI-Grounded Structured Summary
-          </h3>
-          <span className="rounded-md border border-sky-500/30 bg-sky-950/50 px-2 py-0.5 font-mono text-[10px] font-medium text-sky-300">
-            Deterministic XAI Template
-          </span>
-        </div>
-
+    <section aria-label="Structured XAI Readout" data-testid="description-panel">
+      <div className="flex items-center justify-between gap-2 border-b border-[#222225] bg-[#111113]/50 px-4 py-2">
+        <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#A1A1AA]">
+          Structured XAI Readout · Deterministic
+        </span>
         <button
           type="button"
           data-testid="copy-report-btn"
           onClick={() => void handleCopyReport()}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1 text-xs font-medium text-slate-200 transition hover:border-slate-600 hover:bg-slate-800"
+          className="rounded border border-[#222225] bg-[#09090B] px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.08em] text-[#A1A1AA] transition hover:border-[#3F3F46] hover:text-[#F4F4F5]"
         >
-          {copied ? (
-            <>
-              <Check className="h-3.5 w-3.5 text-emerald-400" />
-              Copied with Disclaimer
-            </>
-          ) : (
-            <>
-              <Copy className="h-3.5 w-3.5 text-slate-400" />
-              Copy Report
-            </>
-          )}
+          {copied ? "Copied w/ Disclaimer" : "Copy Report"}
         </button>
       </div>
 
-      <div className="space-y-3 text-xs leading-relaxed text-slate-300">
-        <div className="rounded-xl border border-slate-800/90 bg-slate-900/60 p-3">
-          <p className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+      <div className="divide-y divide-[#222225] text-xs leading-relaxed text-[#D4D4D8]">
+        <div className="px-4 py-3">
+          <p className="mb-1 font-mono text-[10px] uppercase tracking-[0.12em] text-[#71717A]">
             Summary
           </p>
-          <p className="text-slate-100">{description.summary}</p>
+          <p className="text-[#F4F4F5]">{description.summary}</p>
         </div>
 
-        <div className="rounded-xl border border-slate-800/90 bg-slate-900/60 p-3">
-          <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-            Findings &amp; Grad-CAM++ Regional Attention
+        <div className="px-4 py-3">
+          <p className="mb-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-[#71717A]">
+            Findings &amp; Regional Attention
           </p>
-          <ul className="list-disc space-y-1.5 pl-4 text-slate-200">
+          <ul className="list-disc space-y-1 pl-4 text-[#D4D4D8]">
             {description.findings.map((item, idx) => (
               <li key={idx}>{item}</li>
             ))}
           </ul>
         </div>
 
-        <div className="rounded-xl border border-slate-800/90 bg-slate-900/60 p-3">
-          <p className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+        <div className="px-4 py-3">
+          <p className="mb-1 font-mono text-[10px] uppercase tracking-[0.12em] text-[#71717A]">
             Impression
           </p>
-          <p className="text-slate-100">{description.impression}</p>
+          <p className="text-[#F4F4F5]">{description.impression}</p>
         </div>
 
-        <div className="flex items-start gap-2.5 rounded-xl border border-amber-500/30 bg-amber-950/35 p-3 text-[11px] text-amber-200/95">
-          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
-          <p>{description.limitations_notice}</p>
+        <div className="px-4 py-2.5 text-[11px] leading-snug text-[#71717A]">
+          <span className="mr-1.5 font-mono text-[10px] uppercase tracking-[0.1em] text-[#F59E0B]">
+            Limitation:
+          </span>
+          {description.limitations_notice}
         </div>
       </div>
     </section>

@@ -1,253 +1,344 @@
 "use client";
 
-import { useState } from "react";
-import Image from "next/image";
-import { Eye, EyeOff, Grid, MapPin, Crosshair } from "lucide-react";
+import React, { useRef, useState } from "react";
+import { validateClientXRayFile } from "@/lib/samples";
 import { cn } from "@/lib/utils";
-import type { Explainability, InputMetadata, Prediction } from "@/types/analysis";
+import type {
+  Explainability,
+  InferenceMetadata,
+  InputMetadata,
+  ModelUsed,
+  Prediction,
+} from "@/types/analysis";
 
 interface GradCamViewerProps {
+  requestId: string;
+  modelUsed: ModelUsed;
   inputMetadata: InputMetadata;
   explainability: Explainability;
+  inferenceMetadata: InferenceMetadata;
   predictions: Prediction[];
   selectedPathology: string;
-  onSelectPathology: (pathology: string) => void;
-  isUpgradingAll?: boolean;
+  showOverlay: boolean;
+  onToggleOverlay: () => void;
+  showZoneGrid: boolean;
+  onToggleZoneGrid: () => void;
+  isAnalyzing?: boolean;
+  onReplaceFile: (file: File) => void;
+}
+
+function ensurePngDataUri(raw: string): string {
+  const trimmed = raw.trim();
+  if (trimmed.startsWith("data:image/")) {
+    return trimmed;
+  }
+  return `data:image/png;base64,${trimmed}`;
 }
 
 export function GradCamViewer({
+  requestId,
+  modelUsed,
   inputMetadata,
   explainability,
+  inferenceMetadata,
   predictions,
   selectedPathology,
-  onSelectPathology,
-  isUpgradingAll = false,
+  showOverlay,
+  onToggleOverlay,
+  showZoneGrid,
+  onToggleZoneGrid,
+  isAnalyzing = false,
+  onReplaceFile,
 }: GradCamViewerProps) {
+  const replaceInputRef = useRef<HTMLInputElement | null>(null);
   const [opacity, setOpacity] = useState<number>(68);
-  const [showOverlay, setShowOverlay] = useState<boolean>(true);
-  const [showZoneGrid, setShowZoneGrid] = useState<boolean>(false);
+  const [isDragging, setIsDragging] = useState<boolean>(false);
+  const [replaceError, setReplaceError] = useState<string | null>(null);
 
   const activeHeatmap = explainability.heatmaps[selectedPathology] ?? null;
+  const activePrediction =
+    predictions.find((p) => p.pathology === selectedPathology) ?? null;
+
+  const previewSrc = ensurePngDataUri(inputMetadata.display_preview_base64);
+  const heatmapSrc = activeHeatmap
+    ? ensurePngDataUri(activeHeatmap.heatmap_rgba_base64)
+    : null;
+
+  const handleFile = (file: File) => {
+    const err = validateClientXRayFile(file);
+    if (err) {
+      setReplaceError(err);
+      return;
+    }
+    setReplaceError(null);
+    onReplaceFile(file);
+  };
 
   return (
     <section
-      aria-label="Interactive Radiograph and Grad-CAM++ Viewer"
-      className="rounded-2xl border border-slate-800 bg-[#111827] p-4 shadow-md"
+      aria-label="Radiograph and Grad-CAM++ PACS Lightbox"
+      onDragOver={(e) => {
+        e.preventDefault();
+        setIsDragging(true);
+      }}
+      onDragLeave={() => setIsDragging(false)}
+      onDrop={(e) => {
+        e.preventDefault();
+        setIsDragging(false);
+        const dropped = e.dataTransfer.files?.[0];
+        if (dropped) {
+          handleFile(dropped);
+        }
+      }}
+      className="relative flex flex-1 min-h-0 flex-col bg-black select-none"
     >
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h3 className="text-sm font-semibold text-slate-100">
-            Radiograph &amp; Grad-CAM++ Spatial Attention
-          </h3>
-          <p className="text-[11px] text-slate-400">
-            Clinical PA/AP Orientation: <strong>Viewer-Left [R] = Patient Anatomical Right</strong>{" "}
-            · Source {inputMetadata.original_dimensions[0]}×{inputMetadata.original_dimensions[1]}{" "}
-            {inputMetadata.detected_format}
-          </p>
+      <input
+        ref={replaceInputRef}
+        type="file"
+        accept="image/png,image/jpeg,.png,.jpg,.jpeg"
+        data-testid="replace-file-input"
+        className="hidden"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (file) {
+            handleFile(file);
+          }
+          e.target.value = "";
+        }}
+      />
+
+      {/* Drag-over replacement feedback */}
+      {isDragging && (
+        <div className="pointer-events-none absolute inset-0 z-50 flex items-center justify-center border-2 border-dashed border-[#F4F4F5] bg-black/80">
+          <span className="font-mono text-xs uppercase tracking-[0.14em] text-[#F4F4F5]">
+            Drop Radiograph to Analyze
+          </span>
         </div>
-        <span className="rounded-lg border border-slate-700 bg-slate-900 px-2 py-0.5 font-mono text-[11px] text-slate-300">
-          512×512 Aligned · {explainability.colormap}
-        </span>
-      </div>
+      )}
 
-      {/* 512x512 Square Radiology Lightbox */}
-      <div
-        data-testid="gradcam-lightbox"
-        className="relative mx-auto aspect-square w-full max-w-[512px] overflow-hidden rounded-xl border border-slate-800 bg-black select-none"
-      >
-        <Image
-          src={inputMetadata.display_preview_base64}
-          alt={`Aligned chest X-ray preview (${inputMetadata.filename})`}
-          width={512}
-          height={512}
-          unoptimized
-          className="h-full w-full object-contain"
-        />
+      {/* Centered #000000 Canvas + 4-Corner DICOM Monospace HUD */}
+      <div className="relative flex flex-1 min-h-[340px] items-center justify-center overflow-hidden p-4 sm:p-6">
+        {/* Top-Left DICOM HUD */}
+        <div className="pointer-events-none absolute top-2.5 left-3.5 z-40 font-mono tabular-nums text-[10px] leading-snug text-[#A1A1AA]">
+          <div className="text-[#F4F4F5]">
+            {modelUsed.model_id.toUpperCase()} · V{modelUsed.version}
+          </div>
+          <div className="text-[#71717A]">
+            {inferenceMetadata.calibration_method === "platt_scaling"
+              ? "PLATT SCALING"
+              : "RAW SIGMOID"}{" "}
+            · {inputMetadata.original_dimensions[0]}×{inputMetadata.original_dimensions[1]}{" "}
+            {inputMetadata.detected_format}
+          </div>
+        </div>
 
-        {activeHeatmap && (
-          <Image
-            src={activeHeatmap.heatmap_rgba_base64}
-            alt={`Grad-CAM++ heatmap overlay for ${selectedPathology}`}
-            width={512}
-            height={512}
-            unoptimized
-            data-testid="gradcam-heatmap-layer"
-            style={{ opacity: showOverlay ? opacity / 100 : 0 }}
-            className="pointer-events-none absolute inset-0 h-full w-full object-contain transition-opacity duration-75"
-          />
-        )}
+        {/* Top-Right DICOM HUD (Clinical Orientation Markers) */}
+        <div className="pointer-events-none absolute top-2.5 right-3.5 z-40 text-right font-mono tabular-nums text-[10px] leading-snug text-[#A1A1AA]">
+          <div className="text-[#F4F4F5]">[R] PATIENT RIGHT · [L] PATIENT LEFT</div>
+          <div className="text-[#71717A]">
+            CMAP {explainability.colormap.toUpperCase()} · 512×512 ALIGNED
+          </div>
+        </div>
 
-        {/* Optional 6+1 Anatomical Zone SVG Grid */}
-        {showZoneGrid && (
-          <svg
-            viewBox="0 0 100 100"
-            data-testid="anatomical-zone-grid"
-            className="pointer-events-none absolute inset-0 h-full w-full"
+        {/* Bottom-Left DICOM HUD (Active Target + Peak + Anatomical Zones) */}
+        <div
+          data-testid="anatomical-zone-summary"
+          className="pointer-events-none absolute bottom-2.5 left-3.5 z-40 max-w-[60%] font-mono tabular-nums text-[10px] leading-snug"
+        >
+          <div
+            className={
+              activePrediction?.is_positive ? "text-[#F59E0B]" : "text-[#F4F4F5]"
+            }
           >
-            {/* Right Lung Field (viewer-left 0..40) */}
-            <rect
-              x="0"
-              y="0"
-              width="40"
-              height="33"
-              fill="none"
-              stroke="rgba(56,189,248,0.45)"
-              strokeWidth="0.4"
-              strokeDasharray="1.5 1.5"
-            />
-            <rect
-              x="0"
-              y="33"
-              width="40"
-              height="34"
-              fill="none"
-              stroke="rgba(56,189,248,0.45)"
-              strokeWidth="0.4"
-              strokeDasharray="1.5 1.5"
-            />
-            <rect
-              x="0"
-              y="67"
-              width="40"
-              height="33"
-              fill="none"
-              stroke="rgba(56,189,248,0.45)"
-              strokeWidth="0.4"
-              strokeDasharray="1.5 1.5"
-            />
-            {/* Left Lung Field (viewer-right 60..100) */}
-            <rect
-              x="60"
-              y="0"
-              width="40"
-              height="33"
-              fill="none"
-              stroke="rgba(56,189,248,0.45)"
-              strokeWidth="0.4"
-              strokeDasharray="1.5 1.5"
-            />
-            <rect
-              x="60"
-              y="33"
-              width="40"
-              height="34"
-              fill="none"
-              stroke="rgba(56,189,248,0.45)"
-              strokeWidth="0.4"
-              strokeDasharray="1.5 1.5"
-            />
-            <rect
-              x="60"
-              y="67"
-              width="40"
-              height="33"
-              fill="none"
-              stroke="rgba(56,189,248,0.45)"
-              strokeWidth="0.4"
-              strokeDasharray="1.5 1.5"
-            />
-            {/* Central / Cardiomediastinal Zone (35..65, 30..85) */}
-            <rect
-              x="35"
-              y="30"
-              width="30"
-              height="55"
-              fill="none"
-              stroke="rgba(251,191,36,0.55)"
-              strokeWidth="0.5"
-              strokeDasharray="2 1.5"
-            />
-            <text x="3" y="6" fill="rgba(186,230,253,0.85)" fontSize="3.2" fontFamily="monospace">
-              R Upper
-            </text>
-            <text x="3" y="39" fill="rgba(186,230,253,0.85)" fontSize="3.2" fontFamily="monospace">
-              R Mid
-            </text>
-            <text x="3" y="73" fill="rgba(186,230,253,0.85)" fontSize="3.2" fontFamily="monospace">
-              R Lower
-            </text>
-            <text x="82" y="6" fill="rgba(186,230,253,0.85)" fontSize="3.2" fontFamily="monospace">
-              L Upper
-            </text>
-            <text x="84" y="39" fill="rgba(186,230,253,0.85)" fontSize="3.2" fontFamily="monospace">
-              L Mid
-            </text>
-            <text x="82" y="73" fill="rgba(186,230,253,0.85)" fontSize="3.2" fontFamily="monospace">
-              L Lower
-            </text>
-            <text x="37" y="83" fill="rgba(253,230,138,0.9)" fontSize="3.0" fontFamily="monospace">
-              Cardiomediastinal
-            </text>
-          </svg>
-        )}
-
-        {/* Radiological Orientation Markers */}
-        <span
-          aria-label="Patient Right Side Marker"
-          className="pointer-events-none absolute top-3 left-3 rounded border border-slate-600/80 bg-slate-950/80 px-2 py-0.5 font-mono text-xs font-bold text-sky-300"
-        >
-          R
-        </span>
-        <span
-          aria-label="Patient Left Side Marker"
-          className="pointer-events-none absolute top-3 right-3 rounded border border-slate-600/80 bg-slate-950/80 px-2 py-0.5 font-mono text-xs font-bold text-sky-300"
-        >
-          L
-        </span>
-      </div>
-
-      {/* Pathology Pill Switcher */}
-      <div className="mt-4">
-        <div className="mb-1.5 flex items-center justify-between text-xs text-slate-400">
-          <span>Active Grad-CAM++ Target Pathology:</span>
-          {isUpgradingAll && (
-            <span className="font-mono text-[11px] text-sky-400">
-              Computing requested heatmap...
-            </span>
+            TARGET: {selectedPathology.toUpperCase()}
+            {activePrediction
+              ? ` · ${(activePrediction.calibrated_probability * 100).toFixed(1)}%`
+              : ""}
+          </div>
+          {activeHeatmap ? (
+            <div className="truncate text-[#A1A1AA]">
+              PEAK ({activeHeatmap.peak_activation_coords[0]?.toFixed(2)},{" "}
+              {activeHeatmap.peak_activation_coords[1]?.toFixed(2)}) · MEAN{" "}
+              {activeHeatmap.mean_activation.toFixed(2)} ·{" "}
+              {activeHeatmap.spatial_zones.length > 0
+                ? activeHeatmap.spatial_zones.join(", ").toUpperCase()
+                : "DIFFUSE"}
+            </div>
+          ) : (
+            <div className="text-[#71717A]">
+              NO OVERLAY COMPUTED UNDER SCOPE {inferenceMetadata.explain_classes.toUpperCase()}
+            </div>
           )}
         </div>
-        <div className="flex flex-wrap gap-1.5">
-          {predictions.map((pred) => {
-            const isSelected = pred.pathology === selectedPathology;
-            const hasMap = Boolean(explainability.heatmaps[pred.pathology]);
-            return (
-              <button
-                key={pred.pathology}
-                type="button"
-                data-testid={`pathology-pill-${pred.pathology}`}
-                onClick={() => onSelectPathology(pred.pathology)}
-                className={cn(
-                  "inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition",
-                  isSelected
-                    ? "border-sky-400 bg-sky-500/20 text-sky-100 shadow-sm"
-                    : "border-slate-800 bg-slate-900 text-slate-300 hover:border-slate-700 hover:bg-slate-800",
-                )}
-              >
-                <span
-                  className={cn(
-                    "h-2 w-2 rounded-full",
-                    pred.is_positive
-                      ? "bg-amber-400"
-                      : hasMap
-                        ? "bg-sky-400"
-                        : "bg-slate-600",
-                  )}
-                />
-                <span>{pred.pathology}</span>
-                <span className="font-mono text-[11px] text-slate-400">
-                  {(pred.calibrated_probability * 100).toFixed(1)}%
-                </span>
-              </button>
-            );
-          })}
+
+        {/* Bottom-Right DICOM HUD (Latency & Device Telemetry) */}
+        <div
+          data-testid="inference-telemetry-bar"
+          className="pointer-events-none absolute right-3.5 bottom-2.5 z-40 text-right font-mono tabular-nums text-[10px] leading-snug text-[#71717A]"
+        >
+          <div className="text-[#A1A1AA]">
+            TOT {inferenceMetadata.total_latency_ms.toFixed(0)}MS · FWD{" "}
+            {inferenceMetadata.forward_pass_ms.toFixed(0)}MS · CAM{" "}
+            {inferenceMetadata.gradcam_ms.toFixed(0)}MS
+          </div>
+          <div>
+            {inferenceMetadata.device.toUpperCase()} · {requestId}
+          </div>
+        </div>
+
+        {/* Explicit Non-Zero 1:1 Square Lightbox Frame */}
+        <div
+          data-testid="gradcam-lightbox"
+          className="relative aspect-square w-full max-w-[512px] lg:h-[min(512px,calc(100vh-176px))] lg:w-[min(512px,calc(100vh-176px))] overflow-hidden border border-[#1C1C20] bg-black"
+        >
+          {/* Base Layer: 512x512 Geometry-Aligned Grayscale Radiograph */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={previewSrc}
+            alt={`Aligned chest X-ray preview (${inputMetadata.filename})`}
+            decoding="sync"
+            draggable={false}
+            data-testid="radiograph-preview-img"
+            className="absolute inset-0 z-10 block h-full w-full object-contain"
+          />
+
+          {/* Overlay Layer: 512x512 Transparent RGBA Grad-CAM++ Activation Map */}
+          {heatmapSrc && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={heatmapSrc}
+              alt={`Grad-CAM++ heatmap overlay for ${selectedPathology}`}
+              decoding="sync"
+              draggable={false}
+              data-testid="gradcam-heatmap-layer"
+              style={{ opacity: showOverlay ? opacity / 100 : 0 }}
+              className="pointer-events-none absolute inset-0 z-20 block h-full w-full object-contain transition-opacity duration-75"
+            />
+          )}
+
+          {/* Optional 6+1 Radiological Zone Overlay Grid */}
+          {showZoneGrid && (
+            <svg
+              viewBox="0 0 100 100"
+              data-testid="anatomical-zone-grid"
+              className="pointer-events-none absolute inset-0 z-30 h-full w-full"
+            >
+              {/* Right Lung Field (viewer-left 0..40) */}
+              <rect
+                x="0"
+                y="0"
+                width="40"
+                height="33"
+                fill="none"
+                stroke="rgba(244,244,245,0.35)"
+                strokeWidth="0.35"
+                strokeDasharray="1.5 1.5"
+              />
+              <rect
+                x="0"
+                y="33"
+                width="40"
+                height="34"
+                fill="none"
+                stroke="rgba(244,244,245,0.35)"
+                strokeWidth="0.35"
+                strokeDasharray="1.5 1.5"
+              />
+              <rect
+                x="0"
+                y="67"
+                width="40"
+                height="33"
+                fill="none"
+                stroke="rgba(244,244,245,0.35)"
+                strokeWidth="0.35"
+                strokeDasharray="1.5 1.5"
+              />
+              {/* Left Lung Field (viewer-right 60..100) */}
+              <rect
+                x="60"
+                y="0"
+                width="40"
+                height="33"
+                fill="none"
+                stroke="rgba(244,244,245,0.35)"
+                strokeWidth="0.35"
+                strokeDasharray="1.5 1.5"
+              />
+              <rect
+                x="60"
+                y="33"
+                width="40"
+                height="34"
+                fill="none"
+                stroke="rgba(244,244,245,0.35)"
+                strokeWidth="0.35"
+                strokeDasharray="1.5 1.5"
+              />
+              <rect
+                x="60"
+                y="67"
+                width="40"
+                height="33"
+                fill="none"
+                stroke="rgba(244,244,245,0.35)"
+                strokeWidth="0.35"
+                strokeDasharray="1.5 1.5"
+              />
+              {/* Cardiomediastinal Silhouette (35..65, 30..85) */}
+              <rect
+                x="35"
+                y="30"
+                width="30"
+                height="55"
+                fill="none"
+                stroke="rgba(245,158,11,0.55)"
+                strokeWidth="0.45"
+                strokeDasharray="2 1.5"
+              />
+              <text x="2.5" y="5.5" fill="rgba(244,244,245,0.8)" fontSize="3.0" fontFamily="monospace">
+                R UPPER
+              </text>
+              <text x="2.5" y="38.5" fill="rgba(244,244,245,0.8)" fontSize="3.0" fontFamily="monospace">
+                R MID
+              </text>
+              <text x="2.5" y="72.5" fill="rgba(244,244,245,0.8)" fontSize="3.0" fontFamily="monospace">
+                R LOWER
+              </text>
+              <text x="82.5" y="5.5" fill="rgba(244,244,245,0.8)" fontSize="3.0" fontFamily="monospace">
+                L UPPER
+              </text>
+              <text x="85" y="38.5" fill="rgba(244,244,245,0.8)" fontSize="3.0" fontFamily="monospace">
+                L MID
+              </text>
+              <text x="82.5" y="72.5" fill="rgba(244,244,245,0.8)" fontSize="3.0" fontFamily="monospace">
+                L LOWER
+              </text>
+              <text x="36.5" y="83" fill="rgba(245,158,11,0.9)" fontSize="2.8" fontFamily="monospace">
+                CARDIOMEDIASTINAL
+              </text>
+            </svg>
+          )}
         </div>
       </div>
 
-      {/* Opacity Slider & Overlay/Grid Toggles */}
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-900/70 px-3.5 py-2.5 text-xs">
-        <div className="flex flex-1 items-center gap-3 min-w-[200px]">
-          <label htmlFor="heatmap-opacity-slider" className="whitespace-nowrap text-slate-300">
-            Overlay Opacity:
+      {replaceError && (
+        <div
+          role="alert"
+          className="border-t border-[#EF4444]/40 bg-[#1A0D0E] px-4 py-1.5 font-mono text-[11px] text-red-300"
+        >
+          {replaceError}
+        </div>
+      )}
+
+      {/* Minimal Bottom Dock */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#222225] bg-[#111113]/90 px-4 py-2 backdrop-blur-sm">
+        <div className="flex items-center gap-3">
+          <label
+            htmlFor="heatmap-opacity-slider"
+            className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#A1A1AA]"
+          >
+            Opacity
           </label>
           <input
             id="heatmap-opacity-slider"
@@ -255,85 +346,55 @@ export function GradCamViewer({
             min={0}
             max={100}
             value={opacity}
-            disabled={!showOverlay || !activeHeatmap}
+            disabled={!showOverlay || !heatmapSrc}
             data-testid="heatmap-opacity-slider"
             onChange={(e) => setOpacity(Number(e.target.value))}
-            className="h-1.5 flex-1 cursor-pointer accent-sky-400 disabled:cursor-not-allowed disabled:opacity-50"
+            className="h-1 w-28 cursor-pointer accent-[#F4F4F5] disabled:cursor-not-allowed disabled:opacity-40 sm:w-40"
           />
-          <span className="w-10 text-right font-mono text-slate-200">
-            {showOverlay ? `${opacity}%` : "Off"}
+          <span className="w-10 text-right font-mono tabular-nums text-[11px] text-[#F4F4F5]">
+            {showOverlay ? `${opacity}%` : "OFF"}
           </span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
             data-testid="toggle-overlay-btn"
-            onClick={() => setShowOverlay((prev) => !prev)}
+            onClick={onToggleOverlay}
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 font-medium transition",
+              "rounded border px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.08em] transition",
               showOverlay
-                ? "border-sky-500/50 bg-sky-500/15 text-sky-200"
-                : "border-slate-700 bg-slate-800 text-slate-300",
+                ? "border-[#3F3F46] bg-[#1F1F24] text-[#F4F4F5]"
+                : "border-[#222225] bg-[#09090B] text-[#71717A] hover:text-[#A1A1AA]",
             )}
           >
-            {showOverlay ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
-            {showOverlay ? "Heatmap On" : "Original Only"}
+            Heatmap [H]
           </button>
 
           <button
             type="button"
             data-testid="toggle-zone-grid-btn"
-            onClick={() => setShowZoneGrid((prev) => !prev)}
+            onClick={onToggleZoneGrid}
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 font-medium transition",
+              "rounded border px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.08em] transition",
               showZoneGrid
-                ? "border-amber-500/50 bg-amber-500/15 text-amber-200"
-                : "border-slate-700 bg-slate-800 text-slate-300",
+                ? "border-[#F59E0B]/50 bg-amber-500/10 text-[#F59E0B]"
+                : "border-[#222225] bg-[#09090B] text-[#71717A] hover:text-[#A1A1AA]",
             )}
           >
-            <Grid className="h-3.5 w-3.5" />
-            6-Zone Grid
+            6-Zone Grid [G]
+          </button>
+
+          <button
+            type="button"
+            disabled={isAnalyzing}
+            data-testid="replace-image-btn"
+            onClick={() => replaceInputRef.current?.click()}
+            className="rounded border border-[#222225] bg-[#09090B] px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.08em] text-[#A1A1AA] transition hover:border-[#3F3F46] hover:text-[#F4F4F5] disabled:opacity-45"
+          >
+            Replace Image
           </button>
         </div>
-      </div>
-
-      {/* Anatomical Zone & Peak Activation Badge */}
-      <div
-        data-testid="anatomical-zone-summary"
-        className="mt-3 rounded-xl border border-slate-800/90 bg-slate-900/40 px-3.5 py-2.5 text-xs"
-      >
-        {activeHeatmap ? (
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <MapPin className="h-3.5 w-3.5 text-amber-400" />
-              <span className="text-slate-400">Anatomical Focus ({selectedPathology}):</span>
-              {activeHeatmap.spatial_zones.length > 0 ? (
-                activeHeatmap.spatial_zones.map((zone) => (
-                  <span
-                    key={zone}
-                    className="rounded-md border border-amber-500/30 bg-amber-500/15 px-2 py-0.5 font-medium text-amber-200"
-                  >
-                    {zone}
-                  </span>
-                ))
-              ) : (
-                <span className="text-slate-400">Diffuse / low activation</span>
-              )}
-            </div>
-            <span className="inline-flex items-center gap-1 font-mono text-[11px] text-slate-400">
-              <Crosshair className="h-3 w-3 text-sky-400" />
-              Peak ({activeHeatmap.peak_activation_coords[0]?.toFixed(2)},{" "}
-              {activeHeatmap.peak_activation_coords[1]?.toFixed(2)}) · Mean{" "}
-              {activeHeatmap.mean_activation.toFixed(2)}
-            </span>
-          </div>
-        ) : (
-          <p className="text-slate-400">
-            No Grad-CAM++ heatmap computed for <strong>{selectedPathology}</strong> under current
-            scope. Click a pathology pill or select <em>All 5 Classes</em> to generate all overlays.
-          </p>
-        )}
       </div>
     </section>
   );

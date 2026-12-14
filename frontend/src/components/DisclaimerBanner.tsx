@@ -1,6 +1,5 @@
 "use client";
 
-import { ShieldAlert } from "lucide-react";
 import { useDisclaimer } from "@/components/DisclaimerContext";
 
 export function DisclaimerBanner() {
@@ -11,17 +10,15 @@ export function DisclaimerBanner() {
       role="region"
       aria-label="Regulatory Medical Disclaimer"
       data-testid="disclaimer-banner"
-      className="sticky top-0 z-40 w-full border-b border-amber-500/30 bg-amber-950/90 px-4 py-2.5 text-amber-100 backdrop-blur-md"
+      title={`${disclaimer.title}: ${disclaimer.message}`}
+      className="sticky top-0 z-40 w-full border-b border-amber-500/25 bg-[#120E06] px-3 py-1 text-[11px] leading-tight text-amber-100/90 sm:px-4"
     >
-      <div className="mx-auto flex max-w-7xl items-start gap-3 sm:items-center">
-        <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-400 sm:mt-0" />
-        <div className="flex flex-1 flex-wrap items-center gap-x-2 gap-y-1 text-xs leading-relaxed">
-          <span className="rounded bg-amber-500/20 px-1.5 py-0.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-amber-300">
-            {disclaimer.regulatory_classification.replaceAll("_", " ")}
-          </span>
-          <strong className="font-semibold text-amber-200">{disclaimer.title}:</strong>
-          <span className="text-amber-100/90">{disclaimer.message}</span>
-        </div>
+      <div className="flex items-center gap-2 overflow-hidden">
+        <span className="shrink-0 border border-amber-500/35 bg-amber-500/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#F59E0B]">
+          {disclaimer.regulatory_classification.replaceAll("_", " ")}
+        </span>
+        <span className="shrink-0 font-semibold text-amber-200">{disclaimer.title}:</span>
+        <span className="truncate text-amber-100/80">{disclaimer.message}</span>
       </div>
     </div>
   );

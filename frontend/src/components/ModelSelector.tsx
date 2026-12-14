@@ -1,6 +1,5 @@
 "use client";
 
-import { Activity, Layers, SlidersHorizontal } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type {
   ExplainClassesMode,
@@ -18,17 +17,20 @@ interface ModelSelectorProps {
   colormap: HeatmapColormap;
   onColormapChange: (cmap: HeatmapColormap) => void;
   health: HealthResponse | null;
+  totalLatencyMs?: number | null;
+  isAnalyzing?: boolean;
   disabled?: boolean;
 }
 
-function formatCalibrationLabel(method: string): string {
-  if (method === "platt_scaling") {
-    return "Platt Scaling";
-  }
-  if (method === "none_raw_sigmoid") {
-    return "Raw Sigmoid";
-  }
-  return method;
+const SHORT_MODEL_LABELS: Record<string, string> = {
+  swin_tiny_chexpert: "Swin-Tiny",
+  densenet121_chexpert: "DenseNet-121",
+  xrv_densenet121_chex: "XRV Ref",
+};
+
+function formatShortGpu(gpuName: string | null | undefined, device: string): string {
+  if (!gpuName) return device.toUpperCase();
+  return gpuName.replace(/^NVIDIA\s+GeForce\s+/i, "").trim();
 }
 
 export function ModelSelector({
@@ -40,104 +42,83 @@ export function ModelSelector({
   colormap,
   onColormapChange,
   health,
+  totalLatencyMs = null,
+  isAnalyzing = false,
   disabled = false,
 }: ModelSelectorProps) {
+  const isCuda = Boolean(health?.device.toLowerCase().includes("cuda"));
+
   return (
-    <section
-      aria-label="Model and Explainability Controls"
-      className="rounded-2xl border border-slate-800 bg-[#111827] p-4 shadow-md"
+    <header
+      aria-label="Workstation Header and Model Controls"
+      className="flex flex-wrap items-center justify-between gap-2 border-b border-[#222225] bg-[#09090B] px-3 py-1.5 min-h-[44px] sm:px-4"
     >
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <Layers className="h-4 w-4 text-sky-400" />
-          <h2 className="text-sm font-semibold text-slate-100">
-            Neural Network Backbone &amp; Grad-CAM++ Configuration
-          </h2>
-        </div>
-
-        <div className="flex items-center gap-2 text-xs">
-          {health ? (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-950/50 px-2.5 py-1 font-mono text-[11px] text-emerald-300">
-              <Activity className="h-3 w-3 text-emerald-400" />
-              {health.gpu_name ? `${health.gpu_name} (${health.device})` : health.device}
-            </span>
-          ) : (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-700 bg-slate-900 px-2.5 py-1 font-mono text-[11px] text-slate-400">
-              Connecting to API...
-            </span>
-          )}
-        </div>
+      {/* Left: Crisp LUNKA Wordmark */}
+      <div className="flex items-center gap-2">
+        <span className="text-xs font-semibold tracking-[0.16em] text-[#F4F4F5]">LUNKA</span>
+        <span className="border border-[#222225] bg-[#111113] px-1.5 py-0.5 font-mono text-[10px] tracking-[0.1em] text-[#A1A1AA]">
+          CXR-XAI
+        </span>
       </div>
 
-      {/* Model Tabs */}
-      <div className="grid grid-cols-1 gap-2.5 md:grid-cols-3">
-        {models.map((m) => {
-          const active = m.model_id === selectedModelId;
-          const goldAuroc = m.benchmark_metrics.gold_test_macro_auroc;
-          return (
-            <button
-              key={m.model_id}
-              type="button"
-              disabled={disabled || !m.is_loaded}
-              data-testid={`model-tab-${m.model_id}`}
-              onClick={() => onSelectModel(m.model_id)}
-              className={cn(
-                "flex flex-col items-start justify-between rounded-xl border p-3 text-left transition",
-                active
-                  ? "border-sky-500 bg-sky-950/35 shadow-sm"
-                  : "border-slate-800 bg-slate-900/60 hover:border-slate-700 hover:bg-slate-900",
-                (disabled || !m.is_loaded) && "cursor-not-allowed opacity-60",
-              )}
-            >
-              <div className="mb-1.5 flex w-full items-center justify-between gap-2">
-                <span
-                  className={cn(
-                    "rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider",
-                    m.is_reference
-                      ? "bg-purple-500/20 text-purple-300"
-                      : m.family === "ViT"
-                        ? "bg-sky-500/20 text-sky-300"
-                        : "bg-teal-500/20 text-teal-300",
-                  )}
-                >
-                  {m.family}
-                </span>
+      {/* Center: Compact Segmented Backbone Switcher */}
+      <div
+        role="group"
+        aria-label="Neural Network Backbone"
+        className="inline-flex flex-wrap items-center divide-x divide-[#222225] rounded border border-[#222225] bg-[#111113]"
+      >
+        {models.length > 0 ? (
+          models.map((m) => {
+            const active = m.model_id === selectedModelId;
+            const goldAuroc = m.benchmark_metrics.gold_test_macro_auroc;
+            const label = SHORT_MODEL_LABELS[m.model_id] ?? m.display_name;
+            const calTag = m.calibration_method === "platt_scaling" ? "Platt" : "Raw";
+            return (
+              <button
+                key={m.model_id}
+                type="button"
+                disabled={disabled || !m.is_loaded}
+                data-testid={`model-tab-${m.model_id}`}
+                onClick={() => onSelectModel(m.model_id)}
+                className={cn(
+                  "flex items-center gap-1.5 px-2.5 py-1 text-[11px] transition",
+                  active
+                    ? "bg-[#1F1F24] font-medium text-[#F4F4F5]"
+                    : "text-[#A1A1AA] hover:bg-[#18181B] hover:text-[#F4F4F5]",
+                  (disabled || !m.is_loaded) && "cursor-not-allowed opacity-45",
+                )}
+              >
+                <span>{label}</span>
                 {goldAuroc != null && (
-                  <span className="font-mono text-[11px] text-slate-300">
-                    Valid AUROC <strong>{goldAuroc.toFixed(3)}</strong>
+                  <span className="font-mono tabular-nums text-[10px] text-[#A1A1AA]">
+                    · {goldAuroc.toFixed(3)}
                   </span>
                 )}
-              </div>
-
-              <p className="text-xs font-semibold text-slate-100">{m.display_name}</p>
-
-              <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-400">
-                <span className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] text-slate-300">
-                  {formatCalibrationLabel(m.calibration_method)}
+                <span className="hidden border border-[#27272A] bg-[#09090B] px-1 py-0.2 font-mono text-[9px] uppercase tracking-[0.08em] text-[#71717A] sm:inline">
+                  {calTag}
                 </span>
-                {!m.is_loaded && (
-                  <span className="rounded bg-red-500/20 px-1.5 py-0.5 text-[10px] text-red-300">
-                    Not Loaded
-                  </span>
-                )}
-              </div>
-            </button>
-          );
-        })}
+              </button>
+            );
+          })
+        ) : (
+          <span className="px-3 py-1 font-mono text-[10px] text-[#71717A]">
+            LOADING BACKBONES...
+          </span>
+        )}
       </div>
 
-      {/* XAI Execution Controls */}
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-slate-800/80 pt-3 text-xs">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 font-medium text-slate-300">
-            <SlidersHorizontal className="h-3.5 w-3.5 text-slate-400" />
-            Grad-CAM++ Scope:
-          </span>
+      {/* Right: Grad-CAM++ Scope, Colormap & Hardware Status */}
+      <div className="flex flex-wrap items-center gap-2">
+        <div
+          role="group"
+          aria-label="Grad-CAM++ Scope"
+          className="inline-flex items-center divide-x divide-[#222225] rounded border border-[#222225] bg-[#111113]"
+        >
           {(
             [
-              { value: "positive_or_top1", label: "Positive / Top-1 (Fast)" },
-              { value: "all", label: "All 5 Classes" },
-              { value: "none", label: "None (Predictions Only)" },
+              { value: "positive_or_top1", label: "Top-1/Pos" },
+              { value: "all", label: "All 5" },
+              { value: "none", label: "Off" },
             ] as const
           ).map((opt) => (
             <button
@@ -147,11 +128,11 @@ export function ModelSelector({
               data-testid={`explain-mode-${opt.value}`}
               onClick={() => onExplainClassesChange(opt.value)}
               className={cn(
-                "rounded-lg border px-2.5 py-1 text-xs font-medium transition",
+                "px-2 py-1 font-mono text-[10px] uppercase tracking-[0.06em] transition",
                 explainClasses === opt.value
-                  ? "border-sky-500 bg-sky-500/20 text-sky-200"
-                  : "border-slate-800 bg-slate-900 text-slate-400 hover:border-slate-700 hover:text-slate-200",
-                disabled && "cursor-not-allowed opacity-60",
+                  ? "bg-[#1F1F24] font-semibold text-[#F4F4F5]"
+                  : "text-[#71717A] hover:bg-[#18181B] hover:text-[#A1A1AA]",
+                disabled && "cursor-not-allowed opacity-45",
               )}
             >
               {opt.label}
@@ -159,24 +140,42 @@ export function ModelSelector({
           ))}
         </div>
 
-        <div className="flex items-center gap-2">
-          <label htmlFor="colormap-select" className="text-slate-400">
-            Colormap:
-          </label>
-          <select
-            id="colormap-select"
-            data-testid="colormap-select"
-            disabled={disabled}
-            value={colormap}
-            onChange={(e) => onColormapChange(e.target.value as HeatmapColormap)}
-            className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1 text-xs font-medium text-slate-200 focus:border-sky-500 focus:outline-none"
-          >
-            <option value="inferno">Inferno (Perceptual)</option>
-            <option value="turbo">Turbo (High Contrast)</option>
-            <option value="jet">Jet (Classic)</option>
-          </select>
+        <select
+          aria-label="Heatmap Colormap"
+          data-testid="colormap-select"
+          disabled={disabled}
+          value={colormap}
+          onChange={(e) => onColormapChange(e.target.value as HeatmapColormap)}
+          className="rounded border border-[#222225] bg-[#111113] px-2 py-1 font-mono text-[10px] uppercase tracking-[0.06em] text-[#F4F4F5] focus:border-[#52525B] focus:outline-none"
+        >
+          <option value="inferno">Inferno</option>
+          <option value="turbo">Turbo</option>
+          <option value="jet">Jet</option>
+        </select>
+
+        <div className="inline-flex items-center gap-1.5 rounded border border-[#222225] bg-[#111113] px-2 py-1 font-mono tabular-nums text-[10px] text-[#A1A1AA]">
+          <span
+            className={cn(
+              "h-1.5 w-1.5 rounded-full",
+              isAnalyzing
+                ? "animate-pulse bg-[#F59E0B]"
+                : health
+                  ? isCuda
+                    ? "bg-[#10B981]"
+                    : "bg-[#A1A1AA]"
+                  : "bg-[#EF4444]",
+            )}
+          />
+          <span>
+            {health
+              ? formatShortGpu(health.gpu_name, health.device)
+              : "OFFLINE"}
+          </span>
+          {totalLatencyMs != null && (
+            <span className="text-[#F4F4F5]">· {Math.round(totalLatencyMs)} ms</span>
+          )}
         </div>
       </div>
-    </section>
+    </header>
   );
 }

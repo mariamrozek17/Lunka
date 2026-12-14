@@ -1,37 +1,14 @@
 "use client";
 
 import React, { useRef, useState } from "react";
-import { FileImage, Sparkles, UploadCloud, AlertCircle } from "lucide-react";
+import { Upload } from "lucide-react";
+import {
+  SAMPLE_PRESETS,
+  fetchSamplePresetFile,
+  validateClientXRayFile,
+} from "@/lib/samples";
 import { cn } from "@/lib/utils";
 import type { SamplePreset } from "@/types/analysis";
-
-export const SAMPLE_PRESETS: SamplePreset[] = [
-  {
-    id: "effusion",
-    label: "Pleural Effusion",
-    subtitle: "Consensus: Pleural Effusion",
-    filename: "sample_effusion.jpg",
-    url: "/samples/sample_effusion.jpg",
-  },
-  {
-    id: "cardiomegaly_edema",
-    label: "Cardiomegaly & Edema",
-    subtitle: "Consensus: Cardiomegaly, Edema, Effusion",
-    filename: "sample_cardiomegaly_edema.jpg",
-    url: "/samples/sample_cardiomegaly_edema.jpg",
-  },
-  {
-    id: "normal",
-    label: "No Target Finding",
-    subtitle: "Consensus: Normal Baseline",
-    filename: "sample_normal.jpg",
-    url: "/samples/sample_normal.jpg",
-  },
-];
-
-const MAX_CLIENT_BYTES = 15 * 1024 * 1024; // 15 MB
-const ALLOWED_MIME_TYPES = new Set(["image/png", "image/jpeg", "image/jpg"]);
-const ALLOWED_EXTENSIONS = /\.(png|jpe?g)$/i;
 
 interface XRayDropzoneProps {
   activeFilename: string | null;
@@ -51,21 +28,13 @@ export function XRayDropzone({
   const [clientError, setClientError] = useState<string | null>(null);
   const [loadingPresetId, setLoadingPresetId] = useState<string | null>(null);
 
-  const validateAndEmit = (file: File) => {
+  const handleFile = (file: File) => {
+    const err = validateClientXRayFile(file);
+    if (err) {
+      setClientError(err);
+      return;
+    }
     setClientError(null);
-    const validType =
-      ALLOWED_MIME_TYPES.has(file.type.toLowerCase()) || ALLOWED_EXTENSIONS.test(file.name);
-    if (!validType) {
-      setClientError(
-        `Unsupported file "${file.name}". Only PNG and JPEG chest radiographs are supported in MVP.`,
-      );
-      return;
-    }
-    if (file.size > MAX_CLIENT_BYTES) {
-      const sizeMb = (file.size / (1024 * 1024)).toFixed(1);
-      setClientError(`File "${file.name}" (${sizeMb} MB) exceeds the 15 MB upload limit.`);
-      return;
-    }
     onFileSelected(file, null);
   };
 
@@ -75,7 +44,7 @@ export function XRayDropzone({
     if (isLoading) return;
     const dropped = e.dataTransfer.files?.[0];
     if (dropped) {
-      validateAndEmit(dropped);
+      handleFile(dropped);
     }
   };
 
@@ -84,12 +53,7 @@ export function XRayDropzone({
     setClientError(null);
     setLoadingPresetId(preset.id);
     try {
-      const res = await fetch(preset.url);
-      if (!res.ok) {
-        throw new Error(`HTTP ${res.status}`);
-      }
-      const blob = await res.blob();
-      const file = new File([blob], preset.filename, { type: "image/jpeg" });
+      const file = await fetchSamplePresetFile(preset);
       onFileSelected(file, preset.id);
     } catch {
       setClientError(`Failed to load sample radiograph "${preset.label}".`);
@@ -99,106 +63,111 @@ export function XRayDropzone({
   };
 
   return (
-    <div className="rounded-2xl border border-slate-800 bg-[#111827] p-4 shadow-md">
-      <div
-        role="button"
-        tabIndex={0}
-        data-testid="xray-dropzone"
-        onDragOver={(e) => {
-          e.preventDefault();
-          setIsDragging(true);
-        }}
-        onDragLeave={() => setIsDragging(false)}
-        onDrop={handleDrop}
-        onClick={() => !isLoading && inputRef.current?.click()}
-        onKeyDown={(e) => {
-          if ((e.key === "Enter" || e.key === " ") && !isLoading) {
+    <div
+      data-testid="workspace-empty-state"
+      className="flex flex-1 min-h-[380px] flex-col items-center justify-center bg-black p-6"
+    >
+      <div className="w-full max-w-md space-y-4">
+        <div
+          role="button"
+          tabIndex={0}
+          data-testid="xray-dropzone"
+          onDragOver={(e) => {
             e.preventDefault();
-            inputRef.current?.click();
-          }
-        }}
-        className={cn(
-          "flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed px-4 py-5 text-center transition",
-          isDragging
-            ? "border-sky-400 bg-sky-950/30"
-            : "border-slate-700/80 bg-slate-900/50 hover:border-sky-500/60 hover:bg-slate-900/80",
-          isLoading && "cursor-wait opacity-70",
-        )}
-      >
-        <input
-          ref={inputRef}
-          type="file"
-          accept="image/png,image/jpeg,.png,.jpg,.jpeg"
-          data-testid="xray-file-input"
-          className="hidden"
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            if (file) {
-              validateAndEmit(file);
-            }
-            e.target.value = "";
+            setIsDragging(true);
           }}
-        />
+          onDragLeave={() => setIsDragging(false)}
+          onDrop={handleDrop}
+          onClick={() => !isLoading && inputRef.current?.click()}
+          onKeyDown={(e) => {
+            if ((e.key === "Enter" || e.key === " ") && !isLoading) {
+              e.preventDefault();
+              inputRef.current?.click();
+            }
+          }}
+          className={cn(
+            "flex cursor-pointer flex-col items-center justify-center rounded border border-dashed px-6 py-10 text-center transition",
+            isDragging
+              ? "border-[#F4F4F5] bg-[#111113]"
+              : "border-[#27272A] bg-[#09090B] hover:border-[#52525B] hover:bg-[#111113]/60",
+            isLoading && "cursor-wait opacity-60",
+          )}
+        >
+          <input
+            ref={inputRef}
+            type="file"
+            accept="image/png,image/jpeg,.png,.jpg,.jpeg"
+            data-testid="xray-file-input"
+            className="hidden"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) {
+                handleFile(file);
+              }
+              e.target.value = "";
+            }}
+          />
 
-        <UploadCloud className="mb-2 h-7 w-7 text-sky-400" />
-        <p className="text-sm font-medium text-slate-200">
-          Drag &amp; drop a frontal chest X-ray, or{" "}
-          <span className="text-sky-400 underline">browse file</span>
-        </p>
-        <p className="mt-1 text-xs text-slate-400">
-          PNG or JPEG · Max 15 MB · Processed strictly in volatile memory (zero disk storage)
-        </p>
-        {activeFilename && (
-          <div className="mt-2.5 inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800/90 px-2.5 py-1 font-mono text-xs text-sky-300">
-            <FileImage className="h-3.5 w-3.5" />
-            Active: {activeFilename}
+          <Upload className="mb-3 h-5 w-5 text-[#A1A1AA]" />
+          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#71717A]">
+            Radiograph Input · PNG / JPEG · Max 15 MB
+          </p>
+          <p className="mt-1.5 text-sm font-medium text-[#F4F4F5]">
+            Drop frontal chest X-ray here or click to browse
+          </p>
+          <p className="mt-1 font-mono text-[11px] text-[#71717A]">
+            Processed strictly in volatile memory · zero disk storage
+          </p>
+          {activeFilename && (
+            <span className="mt-3 border border-[#222225] bg-[#111113] px-2 py-0.5 font-mono text-[10px] text-[#A1A1AA]">
+              {activeFilename}
+            </span>
+          )}
+        </div>
+
+        {clientError && (
+          <div
+            role="alert"
+            data-testid="dropzone-client-error"
+            className="border border-[#EF4444]/40 bg-[#1A0D0E] px-3 py-2 font-mono text-[11px] text-red-300"
+          >
+            {clientError}
           </div>
         )}
-      </div>
 
-      {clientError && (
-        <div
-          role="alert"
-          data-testid="dropzone-client-error"
-          className="mt-3 flex items-center gap-2 rounded-xl border border-red-500/40 bg-red-950/50 px-3 py-2 text-xs text-red-200"
-        >
-          <AlertCircle className="h-4 w-4 shrink-0 text-red-400" />
-          <span>{clientError}</span>
-        </div>
-      )}
-
-      {/* 3 Quick-Load Sample Presets */}
-      <div className="mt-3.5">
-        <div className="mb-2 flex items-center gap-1.5 text-xs font-medium text-slate-400">
-          <Sparkles className="h-3.5 w-3.5 text-amber-400" />
-          <span>Quick-Load Radiologist-Consensus Validation Samples:</span>
-        </div>
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-          {SAMPLE_PRESETS.map((preset) => {
-            const isSelected = activePresetId === preset.id;
-            const isFetching = loadingPresetId === preset.id;
-            return (
-              <button
-                key={preset.id}
-                type="button"
-                disabled={isLoading || Boolean(loadingPresetId)}
-                data-testid={`sample-preset-${preset.id}`}
-                onClick={() => void handlePresetClick(preset)}
-                className={cn(
-                  "flex flex-col items-start rounded-xl border px-3 py-2 text-left transition",
-                  isSelected
-                    ? "border-sky-500 bg-sky-950/35 text-slate-100"
-                    : "border-slate-800 bg-slate-900/70 text-slate-300 hover:border-slate-700 hover:bg-slate-800/80",
-                  (isLoading || Boolean(loadingPresetId)) && "cursor-not-allowed opacity-60",
-                )}
-              >
-                <span className="text-xs font-semibold">
-                  {isFetching ? "Loading..." : preset.label}
-                </span>
-                <span className="mt-0.5 text-[11px] text-slate-400">{preset.subtitle}</span>
-              </button>
-            );
-          })}
+        <div>
+          <p className="mb-2 text-center font-mono text-[10px] uppercase tracking-[0.12em] text-[#71717A]">
+            Validation Consensus Presets
+          </p>
+          <div className="grid grid-cols-3 gap-2">
+            {SAMPLE_PRESETS.map((preset) => {
+              const isSelected = activePresetId === preset.id;
+              const isFetching = loadingPresetId === preset.id;
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  disabled={isLoading || Boolean(loadingPresetId)}
+                  data-testid={`sample-preset-${preset.id}`}
+                  onClick={() => void handlePresetClick(preset)}
+                  className={cn(
+                    "rounded border px-2.5 py-2 text-left transition",
+                    isSelected
+                      ? "border-[#F4F4F5] bg-[#18181B] text-[#F4F4F5]"
+                      : "border-[#222225] bg-[#111113] text-[#A1A1AA] hover:border-[#3F3F46] hover:text-[#F4F4F5]",
+                    (isLoading || Boolean(loadingPresetId)) && "cursor-not-allowed opacity-50",
+                  )}
+                >
+                  <span className="block text-[11px] font-medium text-[#F4F4F5]">
+                    {isFetching ? "Loading..." : preset.label}
+                  </span>
+                  <span className="mt-0.5 block truncate font-mono text-[10px] text-[#71717A]">
+                    {preset.subtitle}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
     </div>
