@@ -85,14 +85,25 @@ test.describe("Lunka PACS Workstation End-to-End Flow", () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/", { waitUntil: "networkidle" });
 
-    // a. Safety & Consent: modal blocks workspace until acknowledged
-    const consentModal = page.getByTestId("disclaimer-consent-modal");
-    await expect(consentModal).toBeVisible();
-    await page.getByTestId("consent-accept-btn").click();
-    await expect(consentModal).toBeHidden();
+    // a. Direct-to-Workstation Startup: no blocking consent modal; clinical standby viewport visible
+    await expect(page.getByTestId("disclaimer-consent-modal")).toHaveCount(0);
+    await expect(page.getByTestId("workspace-empty-state")).toBeVisible();
+    await expect(page.getByTestId("workspace-empty-state")).toContainText("BRAK AKTYWNEGO BADANIA");
+    await expect(page.getByTestId("standby-upload-btn")).toContainText("Wczytaj radiogram (PNG / JPEG)");
+    await expect(page.getByTestId("sample-preset-effusion")).toContainText("Wysięk opłucnowy");
+    await expect(page.getByTestId("standby-pathology-list")).toContainText("ZAKRES OCENIANYCH KLAS · 5");
+    await expect(page.getByTestId("standby-pathology-list")).toContainText("PRÓG 43.0%");
 
-    const storedConsent = await page.evaluate(() => window.sessionStorage.getItem("lunka_consent_v1"));
-    expect(storedConsent).toBe("accepted");
+    // Verify PL <-> EN standby switching before loading study
+    await page.getByTestId("lang-toggle-en").click();
+    await expect(page.getByTestId("workspace-empty-state")).toContainText("NO ACTIVE STUDY");
+    await expect(page.getByTestId("standby-upload-btn")).toContainText("Load Radiograph (PNG / JPEG)");
+    await expect(page.getByTestId("sample-preset-effusion")).toContainText("Pleural Effusion");
+    await expect(page.getByTestId("standby-pathology-list")).toContainText("TARGET PATHOLOGIES · 5");
+    await expect(page.getByTestId("standby-pathology-list")).toContainText("THR 43.0%");
+
+    await page.getByTestId("lang-toggle-pl").click();
+    await expect(page.getByTestId("workspace-empty-state")).toContainText("BRAK AKTYWNEGO BADANIA");
 
     // Verify all 3 models loaded before running analysis
     await expect(page.getByTestId("model-tab-swin_tiny_chexpert")).toBeEnabled();
@@ -294,10 +305,8 @@ test.describe("Lunka PACS Workstation End-to-End Flow", () => {
     await expect(page.getByTestId("backend-loading-banner")).toBeVisible();
     await expect(page.getByText("ŁADOWANIE MODELI...")).toBeVisible();
 
-    // Consent modal and header controls respond immediately without main-thread lockup
-    await page.getByTestId("consent-accept-btn").click();
-    await expect(page.getByTestId("disclaimer-consent-modal")).toBeHidden();
-
+    // Standby viewport and header controls respond immediately without main-thread lockup
+    await expect(page.getByTestId("standby-upload-btn")).toBeVisible();
     await page.getByTestId("explain-mode-all").click();
     await page.getByTestId("colormap-select").selectOption("turbo");
     await expect(page.getByTestId("colormap-select")).toHaveValue("turbo");

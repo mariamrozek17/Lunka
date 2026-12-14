@@ -4,14 +4,18 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2, RefreshCw } from "lucide-react";
 import { DescriptionPanel } from "@/components/DescriptionPanel";
 import { useDisclaimer } from "@/components/DisclaimerContext";
-import { DisclaimerConsentModal } from "@/components/DisclaimerConsentModal";
 import { FindingsMatrix } from "@/components/FindingsMatrix";
 import { GradCamViewer } from "@/components/GradCamViewer";
 import { ModelSelector } from "@/components/ModelSelector";
 import { OodWarningAlert } from "@/components/OodWarningAlert";
 import { XRayDropzone } from "@/components/XRayDropzone";
 import { useLanguage } from "@/context/LanguageContext";
-import { PRESET_COPY } from "@/lib/i18n";
+import {
+  MODEL_OPERATING_THRESHOLDS,
+  PRESET_COPY,
+  TARGET_PATHOLOGY_KEYS,
+  localizePathology,
+} from "@/lib/i18n";
 import {
   API_BASE_URL,
   ApiClientError,
@@ -404,10 +408,18 @@ export function RadiologyWorkspace() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [analysis, handleSelectPathology]);
 
+  const activeStandbyModel = models.find((m) => m.model_id === selectedModelId) ?? null;
+  const standbyThresholds =
+    MODEL_OPERATING_THRESHOLDS[selectedModelId] ?? MODEL_OPERATING_THRESHOLDS.swin_tiny_chexpert;
+  const standbyIsRaw = activeStandbyModel?.calibration_method === "none_raw_sigmoid";
+  const standbyCalLabel = standbyIsRaw ? t.calShortRaw : t.calShortPlatt;
+  const standbyThrLabel =
+    activeStandbyModel?.threshold_strategy === "xrv_native_op_threshs"
+      ? t.thrShortXrv
+      : t.thrShortYouden;
+
   return (
     <div className="flex flex-1 min-h-0 flex-col bg-[#09090B]">
-      <DisclaimerConsentModal />
-
       {/* 1. Ultra-Slim Top Workstation Chrome (~44px) */}
       <ModelSelector
         models={models}
@@ -634,29 +646,63 @@ export function RadiologyWorkspace() {
               </div>
             </div>
           ) : (
-            <div className="divide-y divide-[#222225] text-[11px]">
-              <div className="px-4 py-3">
-                <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#71717A]">
-                  {t.statusHeading}
-                </p>
-                <p className="mt-1 text-xs text-[#A1A1AA]">{t.statusAwaiting}</p>
-              </div>
-              <div className="px-4 py-3 font-mono text-[10px] leading-relaxed text-[#71717A]">
-                <p className="mb-1.5 font-semibold uppercase tracking-[0.12em] text-[#A1A1AA]">
-                  {t.scopeHeading}
-                </p>
-                <p>{t.scopeList}</p>
-              </div>
-              <div className="px-4 py-3 font-mono text-[10px] leading-relaxed text-[#71717A]">
+            <div className="flex flex-1 flex-col">
+              <section
+                aria-label={t.scopeHeading}
+                data-testid="standby-pathology-list"
+                className="border-b border-[#222225]"
+              >
+                <div className="flex items-center justify-between gap-2 border-b border-[#222225] bg-[#111113]/50 px-4 py-2">
+                  <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#A1A1AA]">
+                    {t.scopeHeading}
+                  </span>
+                  <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#71717A]">
+                    {standbyCalLabel} · {standbyThrLabel}
+                  </span>
+                </div>
+
+                <div className="divide-y divide-[#1C1C1F]">
+                  {TARGET_PATHOLOGY_KEYS.map((pathology, idx) => {
+                    const thr = standbyThresholds[pathology] ?? 0.5;
+                    const thrPct = (thr * 100).toFixed(1);
+                    return (
+                      <div
+                        key={pathology}
+                        className="flex items-center justify-between gap-2 border-l-2 border-l-transparent px-4 py-2.5"
+                      >
+                        <div className="flex min-w-0 items-center gap-2">
+                          <span className="font-mono tabular-nums text-[10px] text-[#71717A]">
+                            [{idx + 1}]
+                          </span>
+                          <span className="truncate text-xs text-[#A1A1AA]">
+                            {localizePathology(pathology, locale)}
+                          </span>
+                        </div>
+                        <div className="shrink-0 font-mono tabular-nums text-right">
+                          <span className="text-xs text-[#52525B]">—</span>
+                          <span className="ml-2 text-[10px] text-[#71717A]">
+                            {t.thresholdPrefix} {thrPct}%
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+
+              <div className="border-b border-[#222225] px-4 py-3 font-mono text-[10px] leading-relaxed text-[#71717A]">
                 <p className="mb-1.5 font-semibold uppercase tracking-[0.12em] text-[#A1A1AA]">
                   {t.shortcutsHeading}
                 </p>
-                <div className="grid grid-cols-2 gap-1">
+                <div className="flex flex-col gap-1">
                   <span>{t.shortcutH}</span>
                   <span>{t.shortcutG}</span>
                   <span>{t.shortcutDigits}</span>
-                  <span>{t.shortcutRam}</span>
                 </div>
+              </div>
+
+              <div className="mt-auto border-t border-[#222225] px-4 py-2.5 font-mono text-[10px] text-[#71717A]">
+                {t.ramPrivacyFooter}
               </div>
             </div>
           )}
