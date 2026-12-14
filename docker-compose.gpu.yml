@@ -1,0 +1,13 @@
+# NVIDIA GPU passthrough override (for RTX 3060 / CUDA hosts with NVIDIA Container Toolkit)
+# Usage: docker compose -f docker-compose.yml -f docker-compose.gpu.yml up --build -d
+services:
+  backend:
+    environment:
+      DEVICE: cuda
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]

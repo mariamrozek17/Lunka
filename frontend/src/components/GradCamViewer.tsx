@@ -296,27 +296,37 @@ export function GradCamViewer({
                 strokeWidth="0.45"
                 strokeDasharray="2 1.5"
               />
-              <text x="2.5" y="5.5" fill="rgba(244,244,245,0.8)" fontSize="3.0" fontFamily="monospace">
-                R UPPER
-              </text>
-              <text x="2.5" y="38.5" fill="rgba(244,244,245,0.8)" fontSize="3.0" fontFamily="monospace">
-                R MID
-              </text>
-              <text x="2.5" y="72.5" fill="rgba(244,244,245,0.8)" fontSize="3.0" fontFamily="monospace">
-                R LOWER
-              </text>
-              <text x="82.5" y="5.5" fill="rgba(244,244,245,0.8)" fontSize="3.0" fontFamily="monospace">
-                L UPPER
-              </text>
-              <text x="85" y="38.5" fill="rgba(244,244,245,0.8)" fontSize="3.0" fontFamily="monospace">
-                L MID
-              </text>
-              <text x="82.5" y="72.5" fill="rgba(244,244,245,0.8)" fontSize="3.0" fontFamily="monospace">
-                L LOWER
-              </text>
-              <text x="36.5" y="83" fill="rgba(245,158,11,0.9)" fontSize="2.8" fontFamily="monospace">
-                CARDIOMEDIASTINAL
-              </text>
+              {[
+                { x: 1.5, y: 2.2, w: 14.5, h: 4.4, tx: 2.5, ty: 5.3, label: "R UPPER", card: false },
+                { x: 1.5, y: 35.2, w: 11.2, h: 4.4, tx: 2.5, ty: 38.3, label: "R MID", card: false },
+                { x: 1.5, y: 69.2, w: 14.5, h: 4.4, tx: 2.5, ty: 72.3, label: "R LOWER", card: false },
+                { x: 84.0, y: 2.2, w: 14.5, h: 4.4, tx: 85.0, ty: 5.3, label: "L UPPER", card: false },
+                { x: 87.3, y: 35.2, w: 11.2, h: 4.4, tx: 88.3, ty: 38.3, label: "L MID", card: false },
+                { x: 84.0, y: 69.2, w: 14.5, h: 4.4, tx: 85.0, ty: 72.3, label: "L LOWER", card: false },
+                { x: 35.6, y: 79.8, w: 28.8, h: 4.4, tx: 36.6, ty: 82.9, label: "CARDIOMEDIASTINAL", card: true },
+              ].map((item) => (
+                <g key={item.label}>
+                  <rect
+                    x={item.x}
+                    y={item.y}
+                    width={item.w}
+                    height={item.h}
+                    rx="0.8"
+                    fill="rgba(0,0,0,0.68)"
+                    stroke={item.card ? "rgba(245,158,11,0.45)" : "rgba(244,244,245,0.22)"}
+                    strokeWidth="0.25"
+                  />
+                  <text
+                    x={item.tx}
+                    y={item.ty}
+                    fill={item.card ? "rgba(245,158,11,0.95)" : "rgba(244,244,245,0.92)"}
+                    fontSize={item.card ? "2.65" : "2.8"}
+                    fontFamily="monospace"
+                  >
+                    {item.label}
+                  </text>
+                </g>
+              ))}
             </svg>
           )}
         </div>

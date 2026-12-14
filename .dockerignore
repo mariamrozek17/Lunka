@@ -1,0 +1,25 @@
+.git/
+.venv/
+.uv-cache/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Exclude raw datasets, CSV splits, checkpoints, and tracking logs from image build contexts
+# (ml/artifacts/ is mounted read-only at runtime via docker-compose volumes)
+ml/data/
+ml/artifacts/
+ml/mlruns/
+mlruns/
+
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+frontend/.turbo/
+tests/e2e/test-results/
+tests/e2e/playwright-report/
+.env
+.env.local
+.env.*.local
