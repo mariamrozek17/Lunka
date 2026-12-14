@@ -3,7 +3,6 @@
 import { cn } from "@/lib/utils";
 import type {
   ExplainClassesMode,
-  HealthResponse,
   HeatmapColormap,
   ModelInfo,
 } from "@/types/analysis";
@@ -16,9 +15,6 @@ interface ModelSelectorProps {
   onExplainClassesChange: (mode: ExplainClassesMode) => void;
   colormap: HeatmapColormap;
   onColormapChange: (cmap: HeatmapColormap) => void;
-  health: HealthResponse | null;
-  totalLatencyMs?: number | null;
-  isAnalyzing?: boolean;
   disabled?: boolean;
 }
 
@@ -28,11 +24,6 @@ const SHORT_MODEL_LABELS: Record<string, string> = {
   xrv_densenet121_chex: "XRV Ref",
 };
 
-function formatShortGpu(gpuName: string | null | undefined, device: string): string {
-  if (!gpuName) return device.toUpperCase();
-  return gpuName.replace(/^NVIDIA\s+GeForce\s+/i, "").trim();
-}
-
 export function ModelSelector({
   models,
   selectedModelId,
@@ -41,24 +32,16 @@ export function ModelSelector({
   onExplainClassesChange,
   colormap,
   onColormapChange,
-  health,
-  totalLatencyMs = null,
-  isAnalyzing = false,
   disabled = false,
 }: ModelSelectorProps) {
-  const isCuda = Boolean(health?.device.toLowerCase().includes("cuda"));
-
   return (
     <header
       aria-label="Workstation Header and Model Controls"
       className="flex flex-wrap items-center justify-between gap-2 border-b border-[#222225] bg-[#09090B] px-3 py-1.5 min-h-[44px] sm:px-4"
     >
       {/* Left: Crisp LUNKA Wordmark */}
-      <div className="flex items-center gap-2">
+      <div className="flex items-center">
         <span className="text-xs font-semibold tracking-[0.16em] text-[#F4F4F5]">LUNKA</span>
-        <span className="border border-[#222225] bg-[#111113] px-1.5 py-0.5 font-mono text-[10px] tracking-[0.1em] text-[#A1A1AA]">
-          CXR-XAI
-        </span>
       </div>
 
       {/* Center: Compact Segmented Backbone Switcher */}
@@ -148,29 +131,6 @@ export function ModelSelector({
           <option value="turbo">Turbo</option>
           <option value="jet">Jet</option>
         </select>
-
-        <div className="inline-flex items-center gap-1.5 rounded border border-[#222225] bg-[#111113] px-2 py-1 font-mono tabular-nums text-[10px] text-[#A1A1AA]">
-          <span
-            className={cn(
-              "h-1.5 w-1.5 rounded-full",
-              isAnalyzing
-                ? "animate-pulse bg-[#F59E0B]"
-                : health
-                  ? isCuda
-                    ? "bg-[#10B981]"
-                    : "bg-[#A1A1AA]"
-                  : "bg-[#EF4444]",
-            )}
-          />
-          <span>
-            {health
-              ? formatShortGpu(health.gpu_name, health.device)
-              : "OFFLINE"}
-          </span>
-          {totalLatencyMs != null && (
-            <span className="text-[#F4F4F5]">· {Math.round(totalLatencyMs)} ms</span>
-          )}
-        </div>
       </div>
     </header>
   );

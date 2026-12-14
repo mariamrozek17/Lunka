@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { DisclaimerBanner } from "@/components/DisclaimerBanner";
 import { DisclaimerProvider } from "@/components/DisclaimerContext";
 import "./globals.css";
 
@@ -14,7 +13,6 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="en" className="dark h-full antialiased" suppressHydrationWarning>
       <body className="min-h-screen lg:h-screen lg:overflow-hidden flex flex-col bg-[#09090B] text-[#F4F4F5] font-sans selection:bg-amber-500/25 selection:text-[#F4F4F5]">
         <DisclaimerProvider>
-          <DisclaimerBanner />
           <div className="flex-1 min-h-0 flex flex-col">{children}</div>
         </DisclaimerProvider>
       </body>

@@ -8,16 +8,13 @@ import type {
   InferenceMetadata,
   InputMetadata,
   ModelUsed,
-  Prediction,
 } from "@/types/analysis";
 
 interface GradCamViewerProps {
-  requestId: string;
   modelUsed: ModelUsed;
   inputMetadata: InputMetadata;
   explainability: Explainability;
   inferenceMetadata: InferenceMetadata;
-  predictions: Prediction[];
   selectedPathology: string;
   showOverlay: boolean;
   onToggleOverlay: () => void;
@@ -37,12 +34,10 @@ function ensurePngDataUri(raw: string): string {
 }
 
 export function GradCamViewer({
-  requestId,
   modelUsed,
   inputMetadata,
   explainability,
   inferenceMetadata,
-  predictions,
   selectedPathology,
   showOverlay,
   onToggleOverlay,
@@ -57,8 +52,6 @@ export function GradCamViewer({
   const [isDragging, setIsDragging] = useState<boolean>(false);
 
   const activeHeatmap = explainability.heatmaps[selectedPathology] ?? null;
-  const activePrediction =
-    predictions.find((p) => p.pathology === selectedPathology) ?? null;
 
   const previewSrc = ensurePngDataUri(inputMetadata.display_preview_base64);
   const heatmapSrc = activeHeatmap
@@ -117,7 +110,7 @@ export function GradCamViewer({
         </div>
       )}
 
-      {/* Centered #000000 Canvas + 4-Corner DICOM Monospace HUD */}
+      {/* Centered #000000 Canvas + Top-Left DICOM Monospace HUD */}
       <div className="relative flex flex-1 min-h-[340px] items-center justify-center overflow-hidden p-3 sm:p-4">
         {/* Top-Left DICOM HUD */}
         <div className="pointer-events-none absolute top-2.5 left-3.5 z-40 font-mono tabular-nums text-[10px] leading-snug text-[#A1A1AA]">
@@ -130,60 +123,6 @@ export function GradCamViewer({
               : "RAW SIGMOID"}{" "}
             · {inputMetadata.original_dimensions[0]}×{inputMetadata.original_dimensions[1]}{" "}
             {inputMetadata.detected_format}
-          </div>
-        </div>
-
-        {/* Top-Right DICOM HUD (Clinical Orientation Markers) */}
-        <div className="pointer-events-none absolute top-2.5 right-3.5 z-40 text-right font-mono tabular-nums text-[10px] leading-snug text-[#A1A1AA]">
-          <div className="text-[#F4F4F5]">[R] PATIENT RIGHT · [L] PATIENT LEFT</div>
-          <div className="text-[#71717A]">
-            CMAP {explainability.colormap.toUpperCase()} · 512×512 ALIGNED
-          </div>
-        </div>
-
-        {/* Bottom-Left DICOM HUD (Active Target + Peak + Anatomical Zones) */}
-        <div
-          data-testid="anatomical-zone-summary"
-          className="pointer-events-none absolute bottom-2.5 left-3.5 z-40 max-w-[60%] font-mono tabular-nums text-[10px] leading-snug"
-        >
-          <div
-            className={
-              activePrediction?.is_positive ? "text-[#F59E0B]" : "text-[#F4F4F5]"
-            }
-          >
-            TARGET: {selectedPathology.toUpperCase()}
-            {activePrediction
-              ? ` · ${(activePrediction.calibrated_probability * 100).toFixed(1)}%`
-              : ""}
-          </div>
-          {activeHeatmap ? (
-            <div className="truncate text-[#A1A1AA]">
-              PEAK ({activeHeatmap.peak_activation_coords[0]?.toFixed(2)},{" "}
-              {activeHeatmap.peak_activation_coords[1]?.toFixed(2)}) · MEAN{" "}
-              {activeHeatmap.mean_activation.toFixed(2)} ·{" "}
-              {activeHeatmap.spatial_zones.length > 0
-                ? activeHeatmap.spatial_zones.join(", ").toUpperCase()
-                : "DIFFUSE"}
-            </div>
-          ) : (
-            <div className="text-[#71717A]">
-              NO OVERLAY COMPUTED UNDER SCOPE {inferenceMetadata.explain_classes.toUpperCase()}
-            </div>
-          )}
-        </div>
-
-        {/* Bottom-Right DICOM HUD (Latency & Device Telemetry) */}
-        <div
-          data-testid="inference-telemetry-bar"
-          className="pointer-events-none absolute right-3.5 bottom-2.5 z-40 text-right font-mono tabular-nums text-[10px] leading-snug text-[#71717A]"
-        >
-          <div className="text-[#A1A1AA]">
-            TOT {inferenceMetadata.total_latency_ms.toFixed(0)}MS · FWD{" "}
-            {inferenceMetadata.forward_pass_ms.toFixed(0)}MS · CAM{" "}
-            {inferenceMetadata.gradcam_ms.toFixed(0)}MS
-          </div>
-          <div>
-            {inferenceMetadata.device.toUpperCase()} · {requestId}
           </div>
         </div>
 
@@ -334,7 +273,7 @@ export function GradCamViewer({
       </div>
 
       {/* Minimal Bottom Dock */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#222225] bg-[#111113]/90 px-4 py-2 backdrop-blur-sm">
+      <div className="flex flex-wrap items-center justify-center gap-4 border-t border-[#222225] bg-[#111113]/90 px-4 py-2 backdrop-blur-sm sm:gap-6">
         <div className="flex items-center gap-3">
           <label
             htmlFor="heatmap-opacity-slider"

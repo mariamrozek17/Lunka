@@ -26,7 +26,6 @@ import { cn } from "@/lib/utils";
 import type {
   AnalyzeResponse,
   ExplainClassesMode,
-  HealthResponse,
   HeatmapColormap,
   ModelInfo,
   SamplePreset,
@@ -44,7 +43,6 @@ export function RadiologyWorkspace() {
   const { disclaimer, setDisclaimer } = useDisclaimer();
 
   // Backend metadata state
-  const [health, setHealth] = useState<HealthResponse | null>(null);
   const [models, setModels] = useState<ModelInfo[]>([]);
   const [isBootstrapping, setIsBootstrapping] = useState<boolean>(true);
   const [backendOfflineError, setBackendOfflineError] = useState<string | null>(null);
@@ -74,8 +72,7 @@ export function RadiologyWorkspace() {
   const analyzeSeqRef = useRef<number>(0);
 
   const applyBackendMetadata = useCallback(
-    (healthRes: HealthResponse, modelsRes: { models: ModelInfo[]; disclaimer: typeof disclaimer }) => {
-      setHealth(healthRes);
+    (modelsRes: { models: ModelInfo[]; disclaimer: typeof disclaimer }) => {
       setModels(modelsRes.models);
       setDisclaimer(modelsRes.disclaimer);
       setBackendOfflineError(null);
@@ -116,9 +113,9 @@ export function RadiologyWorkspace() {
   useEffect(() => {
     const controller = new AbortController();
     Promise.all([fetchHealth(controller.signal), fetchModels(controller.signal)])
-      .then(([healthRes, modelsRes]) => {
+      .then(([, modelsRes]) => {
         if (controller.signal.aborted) return;
-        applyBackendMetadata(healthRes, modelsRes);
+        applyBackendMetadata(modelsRes);
       })
       .catch((err: unknown) => {
         if (controller.signal.aborted) return;
@@ -140,8 +137,8 @@ export function RadiologyWorkspace() {
     setIsBootstrapping(true);
     setBackendOfflineError(null);
     Promise.all([fetchHealth(), fetchModels()])
-      .then(([healthRes, modelsRes]) => {
-        applyBackendMetadata(healthRes, modelsRes);
+      .then(([, modelsRes]) => {
+        applyBackendMetadata(modelsRes);
       })
       .catch((err: unknown) => {
         applyBackendError(err);
@@ -411,9 +408,6 @@ export function RadiologyWorkspace() {
         onExplainClassesChange={handleExplainClassesChange}
         colormap={colormap}
         onColormapChange={handleColormapChange}
-        health={health}
-        totalLatencyMs={analysis?.inference_metadata.total_latency_ms ?? null}
-        isAnalyzing={isAnalyzing}
         disabled={isBootstrapping && models.length === 0}
       />
 
@@ -444,12 +438,10 @@ export function RadiologyWorkspace() {
         <div className="relative flex flex-1 min-h-0 flex-col bg-black lg:min-w-0">
           {analysis ? (
             <GradCamViewer
-              requestId={analysis.request_id}
               modelUsed={analysis.model_used}
               inputMetadata={analysis.input_metadata}
               explainability={analysis.explainability}
               inferenceMetadata={analysis.inference_metadata}
-              predictions={analysis.predictions}
               selectedPathology={selectedPathology}
               showOverlay={showOverlay}
               onToggleOverlay={() => setShowOverlay((prev) => !prev)}

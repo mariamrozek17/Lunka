@@ -85,12 +85,7 @@ test.describe("Lunka PACS Workstation End-to-End Flow", () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/", { waitUntil: "networkidle" });
 
-    // a. Safety & Consent: modal blocks workspace until acknowledged; banner stays persistent
-    const banner = page.getByTestId("disclaimer-banner");
-    await expect(banner).toBeVisible();
-    await expect(banner).toContainText("RESEARCH AND EDUCATIONAL ONLY");
-    await expect(banner.locator("button")).toHaveCount(0);
-
+    // a. Safety & Consent: modal blocks workspace until acknowledged
     const consentModal = page.getByTestId("disclaimer-consent-modal");
     await expect(consentModal).toBeVisible();
     await page.getByTestId("consent-accept-btn").click();
@@ -203,17 +198,22 @@ test.describe("Lunka PACS Workstation End-to-End Flow", () => {
 
     // Click Consolidation row (or press hotkey 4) to trigger lazy explain_classes="all" upgrade
     await page.getByTestId("finding-row-Consolidation").click();
-    await expect(page.getByTestId("anatomical-zone-summary")).toContainText("TARGET: CONSOLIDATION");
-    await expect(page.getByTestId("anatomical-zone-summary")).toContainText("PEAK (");
+    await expect(page.getByTestId("finding-row-Consolidation")).toHaveAttribute("aria-pressed", "true");
+    await expect(heatmapImg).toHaveAttribute(
+      "alt",
+      "Grad-CAM++ heatmap overlay for Consolidation",
+    );
 
     // Press key 4 to verify hotkey row selection updates active target cleanly
-    const fourthRowText = await page.locator('[data-testid^="finding-row-"]').nth(3).textContent();
+    const fourthRow = page.locator('[data-testid^="finding-row-"]').nth(3);
+    const fourthRowTestId = await fourthRow.getAttribute("data-testid");
+    const fourthPathology = fourthRowTestId?.replace("finding-row-", "") ?? "";
     await page.keyboard.press("4");
-    const summaryTextAfterKey4 = await page.getByTestId("anatomical-zone-summary").textContent();
-    expect(summaryTextAfterKey4).toContain("PEAK (");
-    if (fourthRowText?.includes("Edema")) {
-      expect(summaryTextAfterKey4).toContain("TARGET: EDEMA");
-    }
+    await expect(fourthRow).toHaveAttribute("aria-pressed", "true");
+    await expect(heatmapImg).toHaveAttribute(
+      "alt",
+      `Grad-CAM++ heatmap overlay for ${fourthPathology}`,
+    );
 
     // d. Backbone Switching (including rapid consecutive switch race test)
     await page.getByTestId("model-tab-densenet121_chexpert").click();
@@ -249,7 +249,6 @@ test.describe("Lunka PACS Workstation End-to-End Flow", () => {
     });
 
     await expect(page.getByRole("alert").filter({ hasText: "Unsupported file" })).toBeVisible();
-    await expect(banner).toBeVisible();
     await expect(lightbox).toBeVisible();
 
     expect(consoleErrors, `Console errors observed: ${consoleErrors.join(" | ")}`).toEqual([]);
