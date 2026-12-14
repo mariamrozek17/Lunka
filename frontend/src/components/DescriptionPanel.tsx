@@ -45,10 +45,10 @@ export function DescriptionPanel({
   };
 
   return (
-    <section aria-label="Structured XAI Readout" data-testid="description-panel">
+    <section aria-label="Automated Findings Summary" data-testid="description-panel">
       <div className="flex items-center justify-between gap-2 border-b border-[#222225] bg-[#111113]/50 px-4 py-2">
         <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#A1A1AA]">
-          Structured XAI Readout · Deterministic
+          Automated Findings Summary
         </span>
         <button
           type="button"

@@ -42,13 +42,13 @@ export function FindingsMatrix({
         </span>
       </div>
 
-      <div className="divide-y divide-[#222225]">
+      <div className="divide-y divide-[#1C1C1F]">
         {predictions.map((pred, idx) => {
           const probPct = Math.min(100, Math.max(0, pred.calibrated_probability * 100));
           const thrPct = Math.min(100, Math.max(0, pred.threshold * 100));
           const isSelected = pred.pathology === selectedPathology;
-          const isHighPos = pred.is_positive && pred.confidence_tier === "HIGH";
-          const isBorderline = !pred.is_positive && pred.confidence_tier === "BORDERLINE";
+          const isBorderline =
+            !pred.is_positive && pred.calibrated_probability >= pred.threshold * 0.75;
 
           return (
             <button
@@ -60,10 +60,8 @@ export function FindingsMatrix({
               className={cn(
                 "block w-full border-l-2 px-4 py-2.5 text-left transition",
                 isSelected
-                  ? pred.is_positive
-                    ? "border-l-[#F59E0B] bg-[#111113]"
-                    : "border-l-[#F4F4F5] bg-[#111113]"
-                  : "border-l-transparent bg-[#09090B] hover:bg-[#111113]/70",
+                  ? "border-l-amber-500 bg-[#131316]"
+                  : "border-l-transparent bg-[#09090B] hover:bg-[#111113]/60",
               )}
             >
               <div className="mb-1.5 flex items-center justify-between gap-2">
@@ -71,29 +69,18 @@ export function FindingsMatrix({
                   <span className="font-mono tabular-nums text-[10px] text-[#71717A]">
                     [{idx + 1}]
                   </span>
-                  <span className="truncate text-xs font-medium text-[#F4F4F5]">
+                  <span
+                    className={cn(
+                      "truncate text-xs",
+                      pred.is_positive
+                        ? "font-medium text-[#F4F4F5]"
+                        : isBorderline || isSelected
+                          ? "font-normal text-[#A1A1AA]"
+                          : "font-normal text-[#71717A]",
+                    )}
+                  >
                     {pred.pathology}
                   </span>
-                  {pred.is_positive ? (
-                    <span
-                      className={cn(
-                        "shrink-0 border px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-[0.08em]",
-                        isHighPos
-                          ? "border-[#EF4444]/40 bg-red-500/10 text-[#EF4444]"
-                          : "border-[#F59E0B]/40 bg-amber-500/10 text-[#F59E0B]",
-                      )}
-                    >
-                      {isHighPos ? "POS · HIGH" : "POS"}
-                    </span>
-                  ) : isBorderline ? (
-                    <span className="shrink-0 border border-[#27272A] bg-[#111113] px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.08em] text-[#A1A1AA]">
-                      BORDERLINE
-                    </span>
-                  ) : (
-                    <span className="shrink-0 font-mono text-[9px] uppercase tracking-[0.08em] text-[#71717A]">
-                      NEG
-                    </span>
-                  )}
                   {isSelected && isUpgradingAll && (
                     <span className="font-mono text-[9px] uppercase tracking-[0.08em] text-[#A1A1AA]">
                       · CAM...
@@ -105,7 +92,11 @@ export function FindingsMatrix({
                   <span
                     className={cn(
                       "text-xs font-semibold",
-                      pred.is_positive ? "text-[#F59E0B]" : "text-[#F4F4F5]",
+                      pred.is_positive
+                        ? "text-[#F59E0B]"
+                        : isBorderline
+                          ? "text-[#D4D4D8]"
+                          : "text-[#71717A]",
                     )}
                   >
                     {probPct.toFixed(1)}%

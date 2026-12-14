@@ -39,3 +39,38 @@ body {
 .pacs-scroll::-webkit-scrollbar-thumb:hover {
   background: #3f3f46;
 }
+
+/* Precision monochrome PACS opacity scrubber */
+.pacs-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 2px;
+  border-radius: 0;
+  outline: none;
+}
+
+.pacs-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 10px;
+  height: 12px;
+  border-radius: 1px;
+  background: #f4f4f5;
+  border: 1px solid #09090b;
+  cursor: pointer;
+}
+
+.pacs-slider::-moz-range-thumb {
+  width: 10px;
+  height: 12px;
+  border-radius: 1px;
+  background: #f4f4f5;
+  border: 1px solid #09090b;
+  cursor: pointer;
+}
+
+.pacs-slider:disabled::-webkit-slider-thumb,
+.pacs-slider:disabled::-moz-range-thumb {
+  background: #52525b;
+  cursor: not-allowed;
+}

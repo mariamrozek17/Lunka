@@ -72,7 +72,6 @@ export function ModelSelector({
             const active = m.model_id === selectedModelId;
             const goldAuroc = m.benchmark_metrics.gold_test_macro_auroc;
             const label = SHORT_MODEL_LABELS[m.model_id] ?? m.display_name;
-            const calTag = m.calibration_method === "platt_scaling" ? "Platt" : "Raw";
             return (
               <button
                 key={m.model_id}
@@ -90,13 +89,10 @@ export function ModelSelector({
               >
                 <span>{label}</span>
                 {goldAuroc != null && (
-                  <span className="font-mono tabular-nums text-[10px] text-[#A1A1AA]">
+                  <span className="font-mono tabular-nums text-[10px] text-[#71717A]">
                     · {goldAuroc.toFixed(3)}
                   </span>
                 )}
-                <span className="hidden border border-[#27272A] bg-[#09090B] px-1 py-0.5 font-mono text-[9px] uppercase tracking-[0.08em] text-[#71717A] sm:inline">
-                  {calTag}
-                </span>
               </button>
             );
           })

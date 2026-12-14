@@ -45,7 +45,7 @@ class ModelSpec:
 MODEL_SPECS: dict[str, ModelSpec] = {
     "densenet121_chexpert": ModelSpec(
         model_id="densenet121_chexpert",
-        display_name="DenseNet-121 (Custom Fine-Tuned CNN)",
+        display_name="DenseNet-121 · CheXpert",
         family="CNN",
         backbone_name="densenet121.ra_in1k",
         source="timm",
@@ -58,7 +58,7 @@ MODEL_SPECS: dict[str, ModelSpec] = {
     ),
     "swin_tiny_chexpert": ModelSpec(
         model_id="swin_tiny_chexpert",
-        display_name="Swin-Tiny (Custom Fine-Tuned ViT)",
+        display_name="Swin-Tiny · CheXpert",
         family="ViT",
         backbone_name="swin_tiny_patch4_window7_224.ms_in22k_ft_in1k",
         source="timm",
@@ -71,7 +71,7 @@ MODEL_SPECS: dict[str, ModelSpec] = {
     ),
     "xrv_densenet121_chex": ModelSpec(
         model_id="xrv_densenet121_chex",
-        display_name="TorchXRayVision DenseNet-121 (Medical Reference)",
+        display_name="DenseNet-121 · XRV Reference",
         family="Reference CNN",
         backbone_name="densenet121-res224-chex",
         source="torchxrayvision",
@@ -84,7 +84,7 @@ MODEL_SPECS: dict[str, ModelSpec] = {
     ),
     "xrv_densenet121_mimic": ModelSpec(
         model_id="xrv_densenet121_mimic",
-        display_name="TorchXRayVision DenseNet-121 (MIMIC-CXR Zero-Shot Reference)",
+        display_name="DenseNet-121 · XRV MIMIC-CXR Reference",
         family="Reference CNN",
         backbone_name="densenet121-res224-mimic_ch",
         source="torchxrayvision",

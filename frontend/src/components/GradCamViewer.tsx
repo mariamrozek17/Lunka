@@ -118,7 +118,7 @@ export function GradCamViewer({
       )}
 
       {/* Centered #000000 Canvas + 4-Corner DICOM Monospace HUD */}
-      <div className="relative flex flex-1 min-h-[340px] items-center justify-center overflow-hidden p-4 sm:p-6">
+      <div className="relative flex flex-1 min-h-[340px] items-center justify-center overflow-hidden p-3 sm:p-4">
         {/* Top-Left DICOM HUD */}
         <div className="pointer-events-none absolute top-2.5 left-3.5 z-40 font-mono tabular-nums text-[10px] leading-snug text-[#A1A1AA]">
           <div className="text-[#F4F4F5]">
@@ -190,7 +190,7 @@ export function GradCamViewer({
         {/* Explicit Non-Zero 1:1 Square Lightbox Frame */}
         <div
           data-testid="gradcam-lightbox"
-          className="relative aspect-square w-full max-w-[512px] lg:h-[min(512px,calc(100vh-196px))] lg:w-[min(512px,calc(100vh-196px))] lg:max-h-full lg:max-w-full overflow-hidden border border-[#1C1C20] bg-black"
+          className="relative aspect-square w-full max-w-[760px] lg:h-[min(78vh,760px)] lg:w-[min(78vh,760px)] lg:max-h-full lg:max-w-full overflow-hidden border border-[#1C1C20] bg-black"
         >
           {/* Base Layer: 512x512 Geometry-Aligned Grayscale Radiograph */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -351,23 +351,33 @@ export function GradCamViewer({
             disabled={!showOverlay || !heatmapSrc}
             data-testid="heatmap-opacity-slider"
             onChange={(e) => setOpacity(Number(e.target.value))}
-            className="h-1 w-28 cursor-pointer accent-[#F4F4F5] disabled:cursor-not-allowed disabled:opacity-40 sm:w-40"
+            style={{
+              background:
+                showOverlay && heatmapSrc
+                  ? `linear-gradient(to right, #f59e0b 0%, #f59e0b ${opacity}%, #27272a ${opacity}%, #27272a 100%)`
+                  : "#27272a",
+            }}
+            className="pacs-slider w-28 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 sm:w-40"
           />
           <span className="w-10 text-right font-mono tabular-nums text-[11px] text-[#F4F4F5]">
             {showOverlay ? `${opacity}%` : "OFF"}
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div
+          role="group"
+          aria-label="Lightbox Controls"
+          className="inline-flex flex-wrap items-center divide-x divide-[#222225] border border-[#222225] bg-[#09090B]"
+        >
           <button
             type="button"
             data-testid="toggle-overlay-btn"
             onClick={onToggleOverlay}
             className={cn(
-              "rounded border px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.08em] transition",
+              "px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.08em] transition",
               showOverlay
-                ? "border-[#3F3F46] bg-[#1F1F24] text-[#F4F4F5]"
-                : "border-[#222225] bg-[#09090B] text-[#71717A] hover:text-[#A1A1AA]",
+                ? "bg-[#1F1F24] text-[#F4F4F5]"
+                : "text-[#71717A] hover:bg-[#111113] hover:text-[#A1A1AA]",
             )}
           >
             Heatmap [H]
@@ -378,10 +388,10 @@ export function GradCamViewer({
             data-testid="toggle-zone-grid-btn"
             onClick={onToggleZoneGrid}
             className={cn(
-              "rounded border px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.08em] transition",
+              "px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.08em] transition",
               showZoneGrid
-                ? "border-[#F59E0B]/50 bg-amber-500/10 text-[#F59E0B]"
-                : "border-[#222225] bg-[#09090B] text-[#71717A] hover:text-[#A1A1AA]",
+                ? "bg-amber-500/10 text-[#F59E0B]"
+                : "text-[#71717A] hover:bg-[#111113] hover:text-[#A1A1AA]",
             )}
           >
             6-Zone Grid [G]
@@ -392,7 +402,7 @@ export function GradCamViewer({
             disabled={isAnalyzing}
             data-testid="replace-image-btn"
             onClick={() => replaceInputRef.current?.click()}
-            className="rounded border border-[#222225] bg-[#09090B] px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.08em] text-[#A1A1AA] transition hover:border-[#3F3F46] hover:text-[#F4F4F5] disabled:opacity-45"
+            className="px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.08em] text-[#A1A1AA] transition hover:bg-[#111113] hover:text-[#F4F4F5] disabled:opacity-45"
           >
             Replace Image
           </button>

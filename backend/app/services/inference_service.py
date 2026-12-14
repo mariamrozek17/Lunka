@@ -80,7 +80,7 @@ def _confidence_tier(prob: float, threshold: float) -> str:
         return "HIGH"
     if prob >= threshold:
         return "MODERATE"
-    if prob >= max(0.0, threshold - 0.10):
+    if prob >= threshold * 0.75:
         return "BORDERLINE"
     return "LOW"
 
