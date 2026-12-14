@@ -254,4 +254,66 @@ test.describe("Lunka PACS Workstation End-to-End Flow", () => {
     expect(consoleErrors, `Console errors observed: ${consoleErrors.join(" | ")}`).toEqual([]);
     expect(pageErrors, `Uncaught page errors observed: ${pageErrors.join(" | ")}`).toEqual([]);
   });
+
+  test("remains responsive during backend cold start and offline fallback", async ({ page }) => {
+    const pageErrors: string[] = [];
+    page.on("pageerror", (err) => {
+      pageErrors.push(err.message);
+    });
+
+    let failBootstrap = true;
+    await page.route("**/api/v1/health", async (route) => {
+      if (failBootstrap) {
+        await new Promise((r) => setTimeout(r, 400));
+        await route.abort("connectionrefused");
+      } else {
+        await route.continue();
+      }
+    });
+    await page.route("**/api/v1/models", async (route) => {
+      if (failBootstrap) {
+        await new Promise((r) => setTimeout(r, 400));
+        await route.abort("connectionrefused");
+      } else {
+        await route.continue();
+      }
+    });
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+
+    // Non-blocking loading strip appears while /api/v1/models is still pending
+    await expect(page.getByTestId("backend-loading-banner")).toBeVisible();
+    await expect(page.getByText("LOADING BACKBONES...")).toBeVisible();
+
+    // Consent modal and header controls respond immediately without main-thread lockup
+    await page.getByTestId("consent-accept-btn").click();
+    await expect(page.getByTestId("disclaimer-consent-modal")).toBeHidden();
+
+    await page.getByTestId("explain-mode-all").click();
+    await page.getByTestId("colormap-select").selectOption("turbo");
+    await expect(page.getByTestId("colormap-select")).toHaveValue("turbo");
+
+    const rafDeltaMs = await page.evaluate(
+      () =>
+        new Promise<number>((resolve) => {
+          const start = performance.now();
+          requestAnimationFrame(() => resolve(performance.now() - start));
+        }),
+    );
+    expect(rafDeltaMs).toBeLessThan(500);
+
+    // Offline banner surfaces cleanly once initial bootstrap fails, with Retry recovery
+    const offlineBanner = page.getByTestId("backend-offline-banner");
+    await expect(offlineBanner).toBeVisible();
+
+    failBootstrap = false;
+    await page.getByTestId("retry-backend-btn").click();
+    await expect(offlineBanner).toBeHidden();
+    await expect(page.getByTestId("model-tab-swin_tiny_chexpert")).toBeEnabled();
+    await expect(page.getByTestId("model-tab-densenet121_chexpert")).toBeEnabled();
+    await expect(page.getByTestId("model-tab-xrv_densenet121_chex")).toBeEnabled();
+
+    expect(pageErrors, `Uncaught page errors observed: ${pageErrors.join(" | ")}`).toEqual([]);
+  });
 });

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useState } from "react";
+import React, { createContext, useContext, useMemo, useState } from "react";
 import { STATIC_FALLBACK_DISCLAIMER } from "@/lib/api";
 import type { Disclaimer } from "@/types/analysis";
 
@@ -16,8 +16,9 @@ const DisclaimerContext = createContext<DisclaimerContextValue>({
 
 export function DisclaimerProvider({ children }: { children: React.ReactNode }) {
   const [disclaimer, setDisclaimer] = useState<Disclaimer>(STATIC_FALLBACK_DISCLAIMER);
+  const value = useMemo(() => ({ disclaimer, setDisclaimer }), [disclaimer]);
   return (
-    <DisclaimerContext.Provider value={{ disclaimer, setDisclaimer }}>
+    <DisclaimerContext.Provider value={value}>
       {children}
     </DisclaimerContext.Provider>
   );

@@ -110,42 +110,46 @@ export function RadiologyWorkspace() {
     [setDisclaimer],
   );
 
+  const bootstrapAbortRef = useRef<AbortController | null>(null);
+
+  const executeBootstrap = useCallback(
+    (controller: AbortController) => {
+      Promise.all([fetchHealth(controller.signal), fetchModels(controller.signal)])
+        .then(([, modelsRes]) => {
+          if (controller.signal.aborted) return;
+          applyBackendMetadata(modelsRes);
+        })
+        .catch((err: unknown) => {
+          if (controller.signal.aborted) return;
+          applyBackendError(err);
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) {
+            setIsBootstrapping(false);
+          }
+        });
+    },
+    [applyBackendError, applyBackendMetadata],
+  );
+
   useEffect(() => {
     const controller = new AbortController();
-    Promise.all([fetchHealth(controller.signal), fetchModels(controller.signal)])
-      .then(([, modelsRes]) => {
-        if (controller.signal.aborted) return;
-        applyBackendMetadata(modelsRes);
-      })
-      .catch((err: unknown) => {
-        if (controller.signal.aborted) return;
-        applyBackendError(err);
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) {
-          setIsBootstrapping(false);
-        }
-      });
+    bootstrapAbortRef.current = controller;
+    executeBootstrap(controller);
 
     return () => {
       controller.abort();
       analyzeAbortRef.current?.abort();
     };
-  }, [applyBackendError, applyBackendMetadata]);
+  }, [executeBootstrap]);
 
   const handleRetryBackend = () => {
+    bootstrapAbortRef.current?.abort();
+    const controller = new AbortController();
+    bootstrapAbortRef.current = controller;
     setIsBootstrapping(true);
     setBackendOfflineError(null);
-    Promise.all([fetchHealth(), fetchModels()])
-      .then(([, modelsRes]) => {
-        applyBackendMetadata(modelsRes);
-      })
-      .catch((err: unknown) => {
-        applyBackendError(err);
-      })
-      .finally(() => {
-        setIsBootstrapping(false);
-      });
+    executeBootstrap(controller);
   };
 
   const executeAnalysis = useCallback(
@@ -408,8 +412,19 @@ export function RadiologyWorkspace() {
         onExplainClassesChange={handleExplainClassesChange}
         colormap={colormap}
         onColormapChange={handleColormapChange}
-        disabled={isBootstrapping && models.length === 0}
       />
+
+      {/* Non-Blocking Cold-Start Loading Strip */}
+      {isBootstrapping && models.length === 0 && !backendOfflineError && (
+        <div
+          role="status"
+          data-testid="backend-loading-banner"
+          className="flex items-center gap-2 border-b border-[#222225] bg-[#111113] px-4 py-1.5 font-mono text-[11px] text-[#A1A1AA]"
+        >
+          <Loader2 className="h-3 w-3 animate-spin text-[#F59E0B]" />
+          <span>Connecting to inference service · loading neural network weights...</span>
+        </div>
+      )}
 
       {/* Offline Backend Error Strip */}
       {backendOfflineError && (

@@ -75,30 +75,97 @@ async function parseErrorResponse(res: Response): Promise<never> {
   });
 }
 
-export async function fetchHealth(signal?: AbortSignal): Promise<HealthResponse> {
-  const res = await fetch(`${API_BASE_URL}/api/v1/health`, {
-    method: "GET",
-    cache: "no-store",
-    signal,
-  });
-  if (!res.ok) {
-    return parseErrorResponse(res);
+const BOOTSTRAP_TIMEOUT_MS = 5_000;
+const ANALYZE_TIMEOUT_MS = 60_000;
+
+function createTimeoutController(
+  timeoutMs: number,
+  externalSignal?: AbortSignal,
+): {
+  signal: AbortSignal;
+  didTimeout: () => boolean;
+  cleanup: () => void;
+} {
+  const controller = new AbortController();
+  let timedOut = false;
+
+  const onExternalAbort = () => {
+    controller.abort(externalSignal?.reason);
+  };
+
+  if (externalSignal?.aborted) {
+    controller.abort(externalSignal.reason);
+  } else {
+    externalSignal?.addEventListener("abort", onExternalAbort, { once: true });
   }
-  const json: unknown = await res.json();
-  return HealthResponseSchema.parse(json);
+
+  const timer = globalThis.setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
+
+  return {
+    signal: controller.signal,
+    didTimeout: () => timedOut,
+    cleanup: () => {
+      globalThis.clearTimeout(timer);
+      externalSignal?.removeEventListener("abort", onExternalAbort);
+    },
+  };
+}
+
+export async function fetchHealth(signal?: AbortSignal): Promise<HealthResponse> {
+  const timeout = createTimeoutController(BOOTSTRAP_TIMEOUT_MS, signal);
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/v1/health`, {
+      method: "GET",
+      cache: "no-store",
+      signal: timeout.signal,
+    });
+    if (!res.ok) {
+      return parseErrorResponse(res);
+    }
+    const json: unknown = await res.json();
+    return HealthResponseSchema.parse(json);
+  } catch (err) {
+    if (timeout.didTimeout() && !signal?.aborted) {
+      throw new ApiClientError({
+        status: 504,
+        code: "BACKEND_TIMEOUT",
+        message: "Health check timed out while backend is starting.",
+      });
+    }
+    throw err;
+  } finally {
+    timeout.cleanup();
+  }
 }
 
 export async function fetchModels(signal?: AbortSignal): Promise<ModelsResponse> {
-  const res = await fetch(`${API_BASE_URL}/api/v1/models`, {
-    method: "GET",
-    cache: "no-store",
-    signal,
-  });
-  if (!res.ok) {
-    return parseErrorResponse(res);
+  const timeout = createTimeoutController(BOOTSTRAP_TIMEOUT_MS, signal);
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/v1/models`, {
+      method: "GET",
+      cache: "no-store",
+      signal: timeout.signal,
+    });
+    if (!res.ok) {
+      return parseErrorResponse(res);
+    }
+    const json: unknown = await res.json();
+    return ModelsResponseSchema.parse(json);
+  } catch (err) {
+    if (timeout.didTimeout() && !signal?.aborted) {
+      throw new ApiClientError({
+        status: 504,
+        code: "BACKEND_TIMEOUT",
+        message: "Model registry request timed out while backend is starting.",
+      });
+    }
+    throw err;
+  } finally {
+    timeout.cleanup();
   }
-  const json: unknown = await res.json();
-  return ModelsResponseSchema.parse(json);
 }
 
 export interface AnalyzeRequestParams {
@@ -123,14 +190,28 @@ export async function analyzeXRay({
   formData.append("colormap", colormap);
   formData.append("description_mode", "template");
 
-  const res = await fetch(`${API_BASE_URL}/api/v1/analyze`, {
-    method: "POST",
-    body: formData,
-    signal,
-  });
-  if (!res.ok) {
-    return parseErrorResponse(res);
+  const timeout = createTimeoutController(ANALYZE_TIMEOUT_MS, signal);
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/v1/analyze`, {
+      method: "POST",
+      body: formData,
+      signal: timeout.signal,
+    });
+    if (!res.ok) {
+      return parseErrorResponse(res);
+    }
+    const json: unknown = await res.json();
+    return AnalyzeResponseSchema.parse(json);
+  } catch (err) {
+    if (timeout.didTimeout() && !signal?.aborted) {
+      throw new ApiClientError({
+        status: 504,
+        code: "ANALYZE_TIMEOUT",
+        message: "Analysis request timed out waiting for the inference backend.",
+      });
+    }
+    throw err;
+  } finally {
+    timeout.cleanup();
   }
-  const json: unknown = await res.json();
-  return AnalyzeResponseSchema.parse(json);
 }
