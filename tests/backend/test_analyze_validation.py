@@ -231,6 +231,45 @@ def test_analyze_error_contracts_and_disclaimer_preservation(client: TestClient)
     )
 
 
+    # 10. Empty 0-byte file -> 400 CORRUPTED_IMAGE
+    _assert_error(
+        client.post(
+            "/api/v1/analyze",
+            files={"file": ("empty.png", b"", "image/png")},
+        ),
+        400,
+        "CORRUPTED_IMAGE",
+    )
+
+
+def test_analyze_rgba_and_16bit_grayscale_png_inputs(client: TestClient) -> None:
+    # Achromatic RGBA PNG with alpha channel should decode cleanly without OOD color false positive.
+    gray = np.linspace(20, 210, 256 * 256, dtype=np.uint8).reshape(256, 256)
+    rgba = np.dstack([gray, gray, gray, np.full_like(gray, 255)])
+    rgba_buf = io.BytesIO()
+    Image.fromarray(rgba, mode="RGBA").save(rgba_buf, format="PNG")
+
+    resp_rgba = client.post(
+        "/api/v1/analyze",
+        files={"file": ("rgba_cxr.png", rgba_buf.getvalue(), "image/png")},
+        data={"model_id": "swin_tiny_chexpert", "explain_classes": "none"},
+    )
+    assert resp_rgba.status_code == 200
+    assert resp_rgba.json()["quality_warnings"] == []
+
+    # 16-bit grayscale PNG ('I;16') should rescale cleanly to uint8.
+    arr_16 = (gray.astype(np.uint16)) * 256
+    i16_buf = io.BytesIO()
+    Image.fromarray(arr_16).save(i16_buf, format="PNG")
+    resp_16 = client.post(
+        "/api/v1/analyze",
+        files={"file": ("cxr_16bit.png", i16_buf.getvalue(), "image/png")},
+        data={"model_id": "densenet121_chexpert", "explain_classes": "none"},
+    )
+    assert resp_16.status_code == 200
+    assert resp_16.json()["input_metadata"]["detected_format"] == "PNG"
+
+
 def test_analyze_non_blocking_ood_and_resolution_warnings(client: TestClient) -> None:
     # Color image warning
     resp_color = client.post(

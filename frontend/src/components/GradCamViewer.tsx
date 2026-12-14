@@ -24,6 +24,7 @@ interface GradCamViewerProps {
   showZoneGrid: boolean;
   onToggleZoneGrid: () => void;
   isAnalyzing?: boolean;
+  onUploadError?: (msg: string | null) => void;
   onReplaceFile: (file: File) => void;
 }
 
@@ -48,12 +49,12 @@ export function GradCamViewer({
   showZoneGrid,
   onToggleZoneGrid,
   isAnalyzing = false,
+  onUploadError,
   onReplaceFile,
 }: GradCamViewerProps) {
   const replaceInputRef = useRef<HTMLInputElement | null>(null);
   const [opacity, setOpacity] = useState<number>(68);
   const [isDragging, setIsDragging] = useState<boolean>(false);
-  const [replaceError, setReplaceError] = useState<string | null>(null);
 
   const activeHeatmap = explainability.heatmaps[selectedPathology] ?? null;
   const activePrediction =
@@ -67,10 +68,10 @@ export function GradCamViewer({
   const handleFile = (file: File) => {
     const err = validateClientXRayFile(file);
     if (err) {
-      setReplaceError(err);
+      onUploadError?.(err);
       return;
     }
-    setReplaceError(null);
+    onUploadError?.(null);
     onReplaceFile(file);
   };
 
@@ -189,7 +190,7 @@ export function GradCamViewer({
         {/* Explicit Non-Zero 1:1 Square Lightbox Frame */}
         <div
           data-testid="gradcam-lightbox"
-          className="relative aspect-square w-full max-w-[512px] lg:h-[min(512px,calc(100vh-176px))] lg:w-[min(512px,calc(100vh-176px))] overflow-hidden border border-[#1C1C20] bg-black"
+          className="relative aspect-square w-full max-w-[512px] lg:h-[min(512px,calc(100vh-196px))] lg:w-[min(512px,calc(100vh-196px))] lg:max-h-full lg:max-w-full overflow-hidden border border-[#1C1C20] bg-black"
         >
           {/* Base Layer: 512x512 Geometry-Aligned Grayscale Radiograph */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -331,15 +332,6 @@ export function GradCamViewer({
           )}
         </div>
       </div>
-
-      {replaceError && (
-        <div
-          role="alert"
-          className="border-t border-[#EF4444]/40 bg-[#1A0D0E] px-4 py-1.5 font-mono text-[11px] text-red-300"
-        >
-          {replaceError}
-        </div>
-      )}
 
       {/* Minimal Bottom Dock */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#222225] bg-[#111113]/90 px-4 py-2 backdrop-blur-sm">

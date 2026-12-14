@@ -65,7 +65,7 @@ def make_solid_png(width: int = 256, height: int = 256, value: int = 255) -> byt
 
 @pytest.fixture(scope="session")
 def cached_mock_models() -> dict[str, tuple[nn.Module, dict[str, object]]]:
-    """Build lightweight pretrained=False MVP models once per test session."""
+    """Build lightweight pretrained=False models once per test session."""
     identity_platt = {p: {"a": 1.0, "b": 0.0} for p in TARGET_PATHOLOGIES}
     youden_half = {p: 0.5 for p in TARGET_PATHOLOGIES}
     custom_cal: dict[str, object] = {

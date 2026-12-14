@@ -196,7 +196,7 @@ def evaluate_predictions(
     ece_bins: int = 15,
     seed: int = 42,
 ) -> dict[str, Any]:
-    """Compute comprehensive thesis metrics, curves, calibration stats, and bootstrap CIs."""
+    """Compute evaluation metrics, curves, calibration stats, and bootstrap CIs."""
     per_class: dict[str, dict[str, Any]] = {}
     roc_curves: dict[str, dict[str, list[float]]] = {}
     pr_curves: dict[str, dict[str, list[float]]] = {}

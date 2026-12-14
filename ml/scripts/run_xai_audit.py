@@ -18,7 +18,7 @@ if str(_REPO_ROOT) not in sys.path:
 from ml.src.datasets.chexpert_dataset import CheXpertDataset  # noqa: E402
 from ml.src.datasets.transforms import build_eval_transforms  # noqa: E402
 from ml.src.models.factory import build_model  # noqa: E402
-from ml.src.models.registry_specs import MVP_MODEL_SPECS, get_model_spec  # noqa: E402
+from ml.src.models.registry_specs import MODEL_SPECS, get_model_spec  # noqa: E402
 from ml.src.utils.reproducibility import resolve_device, seed_everything  # noqa: E402
 from ml.src.xai.faithfulness import (  # noqa: E402
     compute_insertion_deletion_auc,
@@ -35,7 +35,7 @@ def parse_args() -> argparse.Namespace:
         "--model-id",
         type=str,
         required=True,
-        choices=sorted(MVP_MODEL_SPECS.keys()),
+        choices=sorted(MODEL_SPECS.keys()),
     )
     parser.add_argument("--checkpoint", type=Path, default=None)
     parser.add_argument(

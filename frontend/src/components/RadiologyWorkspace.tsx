@@ -456,6 +456,7 @@ export function RadiologyWorkspace() {
               showZoneGrid={showZoneGrid}
               onToggleZoneGrid={() => setShowZoneGrid((prev) => !prev)}
               isAnalyzing={isAnalyzing}
+              onUploadError={setInspectorUploadError}
               onReplaceFile={(file) => handleFileSelected(file, null)}
             />
           ) : isAnalyzing ? (
@@ -490,10 +491,10 @@ export function RadiologyWorkspace() {
           {analysis && (
             <div className="border-b border-[#222225] bg-[#111113] px-4 py-2.5">
               <div className="mb-1.5 flex items-center justify-between gap-2">
-                <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#71717A]">
+                <span className="shrink-0 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#71717A]">
                   Study Input
                 </span>
-                <span className="truncate font-mono text-[10px] text-[#A1A1AA]">
+                <span className="min-w-0 truncate font-mono text-[10px] text-[#A1A1AA]">
                   {selectedFile?.name ?? analysis.input_metadata.filename}
                 </span>
               </div>

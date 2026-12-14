@@ -1,4 +1,4 @@
-"""Authoritative MVP model specifications and target pathology mappings."""
+"""Authoritative model specifications and target pathology mappings."""
 
 from __future__ import annotations
 
@@ -27,7 +27,7 @@ XRV_PATHOLOGY_NAME_MAP: dict[str, str] = {
 
 @dataclass(frozen=True)
 class ModelSpec:
-    """Immutable specification for a registered MVP classification model."""
+    """Immutable specification for a registered classification model."""
 
     model_id: str
     display_name: str
@@ -42,7 +42,7 @@ class ModelSpec:
     drop_path_rate: float = 0.0
 
 
-MVP_MODEL_SPECS: dict[str, ModelSpec] = {
+MODEL_SPECS: dict[str, ModelSpec] = {
     "densenet121_chexpert": ModelSpec(
         model_id="densenet121_chexpert",
         display_name="DenseNet-121 (Custom Fine-Tuned CNN)",
@@ -99,8 +99,8 @@ MVP_MODEL_SPECS: dict[str, ModelSpec] = {
 
 
 def get_model_spec(model_id: str) -> ModelSpec:
-    """Look up an MVP ModelSpec by identifier."""
-    if model_id not in MVP_MODEL_SPECS:
-        valid = ", ".join(sorted(MVP_MODEL_SPECS))
-        raise KeyError(f"Unknown model_id '{model_id}'. Registered MVP models: {valid}")
-    return MVP_MODEL_SPECS[model_id]
+    """Look up a registered ModelSpec by identifier."""
+    if model_id not in MODEL_SPECS:
+        valid = ", ".join(sorted(MODEL_SPECS))
+        raise KeyError(f"Unknown model_id '{model_id}'. Registered models: {valid}")
+    return MODEL_SPECS[model_id]

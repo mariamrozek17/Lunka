@@ -66,7 +66,7 @@ function createSyntheticColorPngBuffer(width = 128, height = 128): Buffer {
   ]);
 }
 
-test.describe("Lunka PACS Workstation MVP End-to-End Flow", () => {
+test.describe("Lunka PACS Workstation End-to-End Flow", () => {
   test("covers safety consent, 512x512 Grad-CAM++ rendering, hotkeys, backbone switching, and OOD guards", async ({
     page,
   }) => {
@@ -215,17 +215,19 @@ test.describe("Lunka PACS Workstation MVP End-to-End Flow", () => {
       expect(summaryTextAfterKey4).toContain("TARGET: EDEMA");
     }
 
-    // d. Backbone Switching: DenseNet-121 -> XRV Ref -> Swin-Tiny
+    // d. Backbone Switching (including rapid consecutive switch race test)
     await page.getByTestId("model-tab-densenet121_chexpert").click();
-    await expect(page.getByTestId("calibration-method-badge")).toContainText("PLATT");
-    await expect(page.getByTestId("gradcam-lightbox")).toBeVisible();
-
     await page.getByTestId("model-tab-xrv_densenet121_chex").click();
     await expect(page.getByTestId("calibration-method-badge")).toContainText("RAW SIGMOID");
-    await expect(page.getByTestId("gradcam-lightbox")).toBeVisible();
+    await expect(page.locator("section[aria-label='Radiograph and Grad-CAM++ PACS Lightbox']")).toContainText(
+      "XRV_DENSENET121_CHEX",
+    );
 
     await page.getByTestId("model-tab-swin_tiny_chexpert").click();
     await expect(page.getByTestId("calibration-method-badge")).toContainText("PLATT");
+    await expect(page.locator("section[aria-label='Radiograph and Grad-CAM++ PACS Lightbox']")).toContainText(
+      "SWIN_TINY_CHEXPERT",
+    );
 
     // e. OOD & Validation Guards
     const colorPng = createSyntheticColorPngBuffer(128, 128);

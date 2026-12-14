@@ -1,4 +1,4 @@
-"""Tests for GET /api/v1/health, GET /api/v1/models, headers, and MVP route boundaries."""
+"""Tests for GET /api/v1/health, GET /api/v1/models, headers, and route boundaries."""
 
 from __future__ import annotations
 
@@ -47,7 +47,7 @@ def test_models_endpoint_contracts_and_xrv_calibration(client: TestClient) -> No
     assert xrv.benchmark_metrics.internal_test_macro_auroc is None
 
 
-def test_multipart_spool_limit_in_memory_privacy_and_mvp_routes(client: TestClient) -> None:
+def test_multipart_spool_limit_in_memory_privacy_and_routes(client: TestClient) -> None:
     settings = Settings()
     assert formparsers.MultiPartParser.spool_max_size >= settings.max_upload_bytes + 1024 * 1024
 
@@ -59,7 +59,7 @@ def test_multipart_spool_limit_in_memory_privacy_and_mvp_routes(client: TestClie
     assert missing_err.error.code == "NOT_FOUND"
     assert missing_err.disclaimer.regulatory_classification == "RESEARCH_AND_EDUCATIONAL_ONLY"
 
-    # Post-MVP stretch /compare endpoint must NOT exist.
+    # Unimplemented /compare route must return 404 with disclaimer headers.
     compare = client.post("/api/v1/compare")
     assert compare.status_code == 404
     ErrorResponse.model_validate(compare.json())

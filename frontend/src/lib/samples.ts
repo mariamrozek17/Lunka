@@ -32,7 +32,7 @@ export function validateClientXRayFile(file: File): string | null {
   const validType =
     ALLOWED_MIME_TYPES.has(file.type.toLowerCase()) || ALLOWED_EXTENSIONS.test(file.name);
   if (!validType) {
-    return `Unsupported file "${file.name}". Only PNG and JPEG chest radiographs are supported in MVP.`;
+    return `Unsupported file "${file.name}". Only PNG and JPEG chest radiographs are supported.`;
   }
   if (file.size > MAX_CLIENT_BYTES) {
     const sizeMb = (file.size / (1024 * 1024)).toFixed(1);

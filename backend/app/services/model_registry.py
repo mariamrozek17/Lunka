@@ -106,7 +106,7 @@ class ModelRegistry:
 
     @classmethod
     def from_artifacts(cls, settings: Settings) -> ModelRegistry:
-        """Load MVP models and calibration/benchmark JSON artifacts from disk."""
+        """Load registered models and calibration/benchmark JSON artifacts from disk."""
         device = resolve_device(settings.device)
 
         cal_models: dict[str, Any] = {}
@@ -287,14 +287,22 @@ class ModelRegistry:
             try:
                 return await asyncio.wait_for(asyncio.shield(fut), timeout=timeout)
             except TimeoutError as exc:
-                released_by_timeout = True
-                fut.add_done_callback(lambda _f: entry.lock.release())
+                if not fut.done():
+                    released_by_timeout = True
+                    fut.add_done_callback(lambda _f: entry.lock.release())
                 raise APIError(
                     status_code=504,
                     code="INFERENCE_TIMEOUT",
                     message=f"Inference exceeded the {timeout:.0f}s processing timeout.",
                     details={"model_id": entry.model_id, "timeout_seconds": timeout},
                 ) from exc
+            except BaseException:
+                # Client disconnects or task cancellation must not release entry.lock
+                # while PyTorch backward hooks are still active in the worker thread.
+                if not fut.done():
+                    released_by_timeout = True
+                    fut.add_done_callback(lambda _f: entry.lock.release())
+                raise
         finally:
             if not released_by_timeout:
                 entry.lock.release()

@@ -20,8 +20,8 @@ services:
       test: ["CMD", "curl", "-fsS", "http://localhost:8000/api/v1/health"]
       interval: 20s
       timeout: 10s
-      retries: 5
-      start_period: 45s
+      retries: 6
+      start_period: 180s
     restart: unless-stopped
 
   frontend:

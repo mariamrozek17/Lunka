@@ -45,7 +45,9 @@ from ml.src.utils.reproducibility import resolve_device, seed_everything  # noqa
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Evaluate MVP models with zero-leakage Platt calibration and DeLong tests."
+        description=(
+            "Evaluate registered models with zero-leakage Platt calibration and DeLong tests."
+        )
     )
     parser.add_argument(
         "--config",

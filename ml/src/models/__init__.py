@@ -1,4 +1,6 @@
-"""Model specifications and factory builders for MVP chest X-ray classifiers."""
+"""Model specifications and factory builders for chest X-ray classifiers."""
+
+from __future__ import annotations
 
 from ml.src.models.factory import (
     XRVLogitAdapter,
@@ -8,7 +10,7 @@ from ml.src.models.factory import (
     set_backbone_trainable,
 )
 from ml.src.models.registry_specs import (
-    MVP_MODEL_SPECS,
+    MODEL_SPECS,
     NUM_CLASSES,
     TARGET_PATHOLOGIES,
     XRV_PATHOLOGY_NAME_MAP,
@@ -17,7 +19,7 @@ from ml.src.models.registry_specs import (
 )
 
 __all__ = [
-    "MVP_MODEL_SPECS",
+    "MODEL_SPECS",
     "NUM_CLASSES",
     "TARGET_PATHOLOGIES",
     "XRV_PATHOLOGY_NAME_MAP",

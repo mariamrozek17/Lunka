@@ -80,7 +80,7 @@ def build_model(
     drop_rate: float | None = None,
     drop_path_rate: float | None = None,
 ) -> nn.Module:
-    """Instantiate an MVP model by ID and optionally load a fine-tuned checkpoint."""
+    """Instantiate a registered model by ID and optionally load a fine-tuned checkpoint."""
     spec = get_model_spec(model_id)
 
     if spec.source == "timm":

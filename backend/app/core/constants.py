@@ -42,7 +42,7 @@ OOD_BORDER_FRACTION: float = 0.05
 OOD_WHITE_PIXEL_THRESHOLD: int = 250
 OOD_MAX_WHITE_BORDER_FRACTION: float = 0.40
 
-# MVP endpoint enums
+# Supported inference and output options
 EXPLAIN_MODES: tuple[str, ...] = ("positive_or_top1", "all", "none")
 COLORMAPS: tuple[str, ...] = ("inferno", "turbo", "jet")
 DESCRIPTION_MODES: tuple[str, ...] = ("template",)

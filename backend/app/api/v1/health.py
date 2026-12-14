@@ -1,5 +1,7 @@
 """Liveness and readiness health endpoint."""
 
+from __future__ import annotations
+
 from fastapi import APIRouter, Request
 
 from backend.app.core.constants import SERVICE_VERSION

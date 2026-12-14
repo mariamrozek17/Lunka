@@ -10,7 +10,7 @@ n_bootstrap: 1000
 ece_bins: 15
 seed: 42
 
-# Strict MVP model benchmarking matrix with zero-leakage split isolation
+# Model benchmarking matrix with split-isolation guarantees
 models:
   densenet121_chexpert:
     fit_calibration_on_val: true

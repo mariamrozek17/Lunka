@@ -55,7 +55,6 @@ class DeterministicTemplateGenerator(BaseDescriptionGenerator):
         ]
         low = [p for p in predictions if not p["is_positive"] and p["confidence_tier"] == "LOW"]
 
-        # 1. Summary
         if positives:
             pos_names = _format_natural_list([p["pathology"] for p in positives])
             summary = (
@@ -69,7 +68,6 @@ class DeterministicTemplateGenerator(BaseDescriptionGenerator):
                 f"the 5 target findings above calibrated operating thresholds."
             )
 
-        # 2. Findings
         findings: list[str] = []
         for pred in positives + borderline:
             name = pred["pathology"]
@@ -113,7 +111,6 @@ class DeterministicTemplateGenerator(BaseDescriptionGenerator):
                 "operating thresholds."
             )
 
-        # 3. Impression
         if positives:
             impression_parts: list[str] = []
             for pred in positives:
@@ -145,7 +142,7 @@ class DeterministicTemplateGenerator(BaseDescriptionGenerator):
 
 
 def get_description_generator(mode: str) -> BaseDescriptionGenerator:
-    """Return the active description generator for MVP ('template' only)."""
+    """Return the description generator for the requested output mode."""
     if mode == "template":
         return DeterministicTemplateGenerator()
     if mode == "hybrid_llm":
@@ -153,8 +150,7 @@ def get_description_generator(mode: str) -> BaseDescriptionGenerator:
             status_code=422,
             code="INVALID_PARAMETER",
             message=(
-                "description_mode='hybrid_llm' is a post-MVP stretch feature deferred until "
-                "after Phase 5. Use description_mode='template'."
+                "description_mode='hybrid_llm' is not enabled; use description_mode='template'."
             ),
             details={"supported_description_modes": ["template"]},
         )

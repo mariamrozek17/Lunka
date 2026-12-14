@@ -41,7 +41,7 @@ Detailed architectural design, ML methodology, statistical protocol, and thesis 
 ```text
 c:\DEV\Lunka\
 ├── docs/
-│   ├── PROJECT_DOCUMENTATION.md        # Architecture & ML blueprint
+│   ├── PROJECT_DOCUMENTATION.md        # System architecture and ML design specification
 │   ├── thesis_results_summary.md       # Copy-ready benchmark, calibration & XAI tables
 │   └── figures/                        # Frozen ROC, PR, and reliability PNG figures
 ├── ml/                                 # CheXpert splitting, training, calibration, DeLong & XAI

@@ -98,7 +98,6 @@ def analyze_image(
         raise RuntimeError(f"ModelEntry '{entry.model_id}' is not loaded.")
 
     with entry.track_concurrency():
-        # 1. Preprocessing + aligned preview
         t0 = time.perf_counter()
         target_h, target_w = entry.spec.input_size
         if entry.spec.source == "torchxrayvision":
@@ -113,7 +112,6 @@ def analyze_image(
         preview_uri = _build_aligned_preview(validated.gray_uint8, source=entry.spec.source)
         preprocessing_ms = (time.perf_counter() - t0) * 1000.0
 
-        # 2. Forward pass (raw logits, fp32) + calibration dispatch
         t1 = time.perf_counter()
         x_device = input_tensor.to(device)
         with torch.inference_mode():
@@ -157,18 +155,15 @@ def analyze_image(
             )
             prob_by_idx.append((idx, prob))
 
-        # Sort predictions descending by calibrated probability.
         predictions.sort(key=lambda item: item["calibrated_probability"], reverse=True)
         forward_pass_ms = (time.perf_counter() - t1) * 1000.0
 
-        # 3. Grad-CAM++ overlays + radiological zone extraction
         t2 = time.perf_counter()
         if explain_classes == "none":
             target_indices: list[int] = []
         elif explain_classes == "all":
             target_indices = list(range(len(TARGET_PATHOLOGIES)))
         else:
-            # positive_or_top1
             pred_by_name = {p["pathology"]: p for p in predictions}
             target_indices = [
                 idx

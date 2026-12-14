@@ -1,4 +1,6 @@
-"""API v1 router aggregator (strictly MVP endpoints)."""
+"""API v1 router aggregator."""
+
+from __future__ import annotations
 
 from fastapi import APIRouter
 

@@ -94,7 +94,7 @@ export function ModelSelector({
                     · {goldAuroc.toFixed(3)}
                   </span>
                 )}
-                <span className="hidden border border-[#27272A] bg-[#09090B] px-1 py-0.2 font-mono text-[9px] uppercase tracking-[0.08em] text-[#71717A] sm:inline">
+                <span className="hidden border border-[#27272A] bg-[#09090B] px-1 py-0.5 font-mono text-[9px] uppercase tracking-[0.08em] text-[#71717A] sm:inline">
                   {calTag}
                 </span>
               </button>

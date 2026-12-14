@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import threading
 from pathlib import Path
 
 import httpx
@@ -156,3 +157,36 @@ async def test_live_rtx_3060_checkpoints_and_latency() -> None:
             concurrent_resps = await asyncio.gather(*concurrent_tasks)
             assert all(r.status_code == 200 for r in concurrent_resps)
             assert app.state.registry.entries["swin_tiny_chexpert"].max_concurrency_observed == 1
+
+
+async def test_cancelled_run_locked_keeps_lock_until_worker_finishes(build_mock_app) -> None:
+    app = build_mock_app()
+    async with app.router.lifespan_context(app):
+        registry = app.state.registry
+        entry = registry.entries["swin_tiny_chexpert"]
+        worker_started = threading.Event()
+        release_worker = threading.Event()
+
+        def _slow_task(e):
+            with e.track_concurrency():
+                worker_started.set()
+                release_worker.wait(timeout=2.0)
+            return "ok"
+
+        task = asyncio.create_task(registry.run_locked(entry, _slow_task, timeout=10.0))
+        while not worker_started.is_set():
+            await asyncio.sleep(0.01)
+
+        # Cancel caller mid-flight; lock must remain held while worker thread is active.
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        assert entry.lock.locked() is True
+
+        release_worker.set()
+        for _ in range(100):
+            if not entry.lock.locked():
+                break
+            await asyncio.sleep(0.01)
+        assert entry.lock.locked() is False
+        assert entry.max_concurrency_observed == 1

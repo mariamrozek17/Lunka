@@ -1,4 +1,4 @@
-"""Phase 0 environment, CUDA wheel, and reproducibility smoke tests."""
+"""Environment, CUDA wheel, and reproducibility smoke tests."""
 
 from __future__ import annotations
 
