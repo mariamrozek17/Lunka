@@ -1,3 +1,4 @@
+import { UI_COPY, type Locale } from "@/lib/i18n";
 import type { SamplePreset } from "@/types/analysis";
 
 export const SAMPLE_PRESETS: SamplePreset[] = [
@@ -28,15 +29,15 @@ const MAX_CLIENT_BYTES = 15 * 1024 * 1024;
 const ALLOWED_MIME_TYPES = new Set(["image/png", "image/jpeg", "image/jpg"]);
 const ALLOWED_EXTENSIONS = /\.(png|jpe?g)$/i;
 
-export function validateClientXRayFile(file: File): string | null {
+export function validateClientXRayFile(file: File, locale: Locale = "pl"): string | null {
   const validType =
     ALLOWED_MIME_TYPES.has(file.type.toLowerCase()) || ALLOWED_EXTENSIONS.test(file.name);
   if (!validType) {
-    return `Unsupported file "${file.name}". Only PNG and JPEG chest radiographs are supported.`;
+    return UI_COPY[locale].errUnsupportedFile(file.name);
   }
   if (file.size > MAX_CLIENT_BYTES) {
     const sizeMb = (file.size / (1024 * 1024)).toFixed(1);
-    return `File "${file.name}" (${sizeMb} MB) exceeds the 15 MB upload limit.`;
+    return UI_COPY[locale].errFileTooLarge(file.name, sizeMb);
   }
   return null;
 }

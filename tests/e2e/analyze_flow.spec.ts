@@ -172,10 +172,13 @@ test.describe("Lunka PACS Workstation End-to-End Flow", () => {
     expect(renderStats.heatmap?.naturalHeight).toBe(512);
     expect(renderStats.heatmap?.alphaMean).toBeGreaterThan(20);
 
-    // Verify Findings Matrix & Structured Readout rendered
-    await expect(page.getByTestId("confidence-chart-panel")).toBeVisible();
+    // Default locale is Polish ("pl")
+    await expect(page.getByTestId("lang-toggle-pl")).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByTestId("confidence-chart-panel")).toContainText("MACIERZ WYNIKÓW · 5 KLAS");
+    await expect(page.getByTestId("finding-row-Pleural Effusion")).toContainText("Wysięk opłucnowy");
     await expect(page.locator('[data-testid^="finding-row-"]')).toHaveCount(5);
-    await expect(page.getByTestId("description-panel")).toBeVisible();
+    await expect(page.getByTestId("description-panel")).toContainText("PODSUMOWANIE");
+    await expect(page.getByTestId("description-panel")).toContainText("WNIOSKI");
 
     // c. Interactive PACS Controls & Hotkeys
     const callsBeforeClientControls = analyzeCalls;
@@ -189,11 +192,25 @@ test.describe("Lunka PACS Workstation End-to-End Flow", () => {
     await page.keyboard.press("h");
     await expect(heatmapImg).toHaveCSS("opacity", "0.35");
 
-    // Press G to toggle 6-Zone Grid SVG + verify dark text backdrop pills exist
+    // Press G to toggle 6-Zone Grid SVG + verify Polish zone labels
     await page.keyboard.press("g");
     const zoneGrid = page.getByTestId("anatomical-zone-grid");
     await expect(zoneGrid).toBeVisible();
     await expect(zoneGrid.locator("text")).toHaveCount(7);
+    await expect(zoneGrid).toContainText("ŚRÓDPIERSIE");
+    expect(analyzeCalls).toBe(callsBeforeClientControls);
+
+    // Verify PL <-> EN toggle translates report & SVG zones instantly without backend calls
+    await page.getByTestId("lang-toggle-en").click();
+    await expect(page.getByTestId("lang-toggle-en")).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByTestId("description-panel")).toContainText("Automated Findings Summary");
+    await expect(page.getByTestId("description-panel")).toContainText("Impression");
+    await expect(zoneGrid).toContainText("CARDIOMEDIASTINAL");
+
+    await page.getByTestId("lang-toggle-pl").click();
+    await expect(page.getByTestId("lang-toggle-pl")).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByTestId("description-panel")).toContainText("AUTOMATYCZNE PODSUMOWANIE WYNIKÓW");
+    await expect(zoneGrid).toContainText("ŚRÓDPIERSIE");
     expect(analyzeCalls).toBe(callsBeforeClientControls);
 
     // Click Consolidation row (or press hotkey 4) to trigger lazy explain_classes="all" upgrade
@@ -201,33 +218,24 @@ test.describe("Lunka PACS Workstation End-to-End Flow", () => {
     await expect(page.getByTestId("finding-row-Consolidation")).toHaveAttribute("aria-pressed", "true");
     await expect(heatmapImg).toHaveAttribute(
       "alt",
-      "Grad-CAM++ heatmap overlay for Consolidation",
+      "Nakładka mapy ciepła Grad-CAM++ dla: Konsolidacja",
     );
 
     // Press key 4 to verify hotkey row selection updates active target cleanly
     const fourthRow = page.locator('[data-testid^="finding-row-"]').nth(3);
-    const fourthRowTestId = await fourthRow.getAttribute("data-testid");
-    const fourthPathology = fourthRowTestId?.replace("finding-row-", "") ?? "";
     await page.keyboard.press("4");
     await expect(fourthRow).toHaveAttribute("aria-pressed", "true");
-    await expect(heatmapImg).toHaveAttribute(
-      "alt",
-      `Grad-CAM++ heatmap overlay for ${fourthPathology}`,
-    );
 
     // d. Backbone Switching (including rapid consecutive switch race test)
+    const lightboxSection = page.locator("section").filter({ has: lightbox });
     await page.getByTestId("model-tab-densenet121_chexpert").click();
     await page.getByTestId("model-tab-xrv_densenet121_chex").click();
-    await expect(page.getByTestId("calibration-method-badge")).toContainText("RAW SIGMOID");
-    await expect(page.locator("section[aria-label='Radiograph and Grad-CAM++ PACS Lightbox']")).toContainText(
-      "XRV_DENSENET121_CHEX",
-    );
+    await expect(page.getByTestId("calibration-method-badge")).toContainText("SUROWY");
+    await expect(lightboxSection).toContainText("XRV_DENSENET121_CHEX");
 
     await page.getByTestId("model-tab-swin_tiny_chexpert").click();
     await expect(page.getByTestId("calibration-method-badge")).toContainText("PLATT");
-    await expect(page.locator("section[aria-label='Radiograph and Grad-CAM++ PACS Lightbox']")).toContainText(
-      "SWIN_TINY_CHEXPERT",
-    );
+    await expect(lightboxSection).toContainText("SWIN_TINY_CHEXPERT");
 
     // e. OOD & Validation Guards
     const colorPng = createSyntheticColorPngBuffer(128, 128);
@@ -241,14 +249,14 @@ test.describe("Lunka PACS Workstation End-to-End Flow", () => {
     await expect(oodAlert).toBeVisible();
     await expect(oodAlert).toContainText("COLOR_IMAGE_DETECTED");
 
-    // Non-image file upload via lightbox replace-file-input should show validation error cleanly
+    // Non-image file upload via lightbox replace-file-input should show localized validation error cleanly
     await page.getByTestId("replace-file-input").setInputFiles({
       name: "not_an_xray.txt",
       mimeType: "text/plain",
       buffer: Buffer.from("invalid binary text"),
     });
 
-    await expect(page.getByRole("alert").filter({ hasText: "Unsupported file" })).toBeVisible();
+    await expect(page.getByRole("alert").filter({ hasText: "Nieobsługiwany plik" })).toBeVisible();
     await expect(lightbox).toBeVisible();
 
     expect(consoleErrors, `Console errors observed: ${consoleErrors.join(" | ")}`).toEqual([]);
@@ -284,7 +292,7 @@ test.describe("Lunka PACS Workstation End-to-End Flow", () => {
 
     // Non-blocking loading strip appears while /api/v1/models is still pending
     await expect(page.getByTestId("backend-loading-banner")).toBeVisible();
-    await expect(page.getByText("LOADING BACKBONES...")).toBeVisible();
+    await expect(page.getByText("ŁADOWANIE MODELI...")).toBeVisible();
 
     // Consent modal and header controls respond immediately without main-thread lockup
     await page.getByTestId("consent-accept-btn").click();

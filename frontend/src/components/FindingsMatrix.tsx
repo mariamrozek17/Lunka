@@ -1,5 +1,7 @@
 "use client";
 
+import { useLanguage } from "@/context/LanguageContext";
+import { localizePathology } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import type { Prediction } from "@/types/analysis";
 
@@ -20,19 +22,20 @@ export function FindingsMatrix({
   onSelectPathology,
   isUpgradingAll = false,
 }: FindingsMatrixProps) {
+  const { locale, t } = useLanguage();
   const isPlatt = calibrationMethod === "platt_scaling";
-  const calLabel = isPlatt ? "PLATT" : "RAW SIGMOID";
-  const thrLabel = thresholdStrategy === "youden_j" ? "YOUDEN J" : "XRV THR";
+  const calLabel = isPlatt ? t.calShortPlatt : t.calShortRaw;
+  const thrLabel = thresholdStrategy === "youden_j" ? t.thrShortYouden : t.thrShortXrv;
 
   return (
     <section
-      aria-label="Multi-Label Findings Matrix"
+      aria-label={t.findingsHeader}
       data-testid="confidence-chart-panel"
       className="border-b border-[#222225]"
     >
       <div className="flex items-center justify-between gap-2 border-b border-[#222225] bg-[#111113]/50 px-4 py-2">
         <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#A1A1AA]">
-          Findings Matrix · 5 Targets
+          {t.findingsHeader}
         </span>
         <span
           data-testid="calibration-method-badge"
@@ -49,6 +52,7 @@ export function FindingsMatrix({
           const isSelected = pred.pathology === selectedPathology;
           const isBorderline =
             !pred.is_positive && pred.calibrated_probability >= pred.threshold * 0.75;
+          const localizedName = localizePathology(pred.pathology, locale);
 
           return (
             <button
@@ -79,11 +83,11 @@ export function FindingsMatrix({
                           : "font-normal text-[#71717A]",
                     )}
                   >
-                    {pred.pathology}
+                    {localizedName}
                   </span>
                   {isSelected && isUpgradingAll && (
                     <span className="font-mono text-[9px] uppercase tracking-[0.08em] text-[#A1A1AA]">
-                      · CAM...
+                      {t.camComputing}
                     </span>
                   )}
                 </div>
@@ -102,7 +106,7 @@ export function FindingsMatrix({
                     {probPct.toFixed(1)}%
                   </span>
                   <span className="ml-2 text-[10px] text-[#71717A]">
-                    THR {thrPct.toFixed(1)}% · L {pred.raw_logit.toFixed(2)}
+                    {t.thresholdPrefix} {thrPct.toFixed(1)}% · L {pred.raw_logit.toFixed(2)}
                   </span>
                 </div>
               </div>
@@ -121,7 +125,7 @@ export function FindingsMatrix({
                   )}
                 />
                 <div
-                  title={`Operating threshold: ${thrPct.toFixed(1)}%`}
+                  title={t.thresholdTooltip(thrPct.toFixed(1))}
                   style={{ left: `${thrPct}%` }}
                   className="pointer-events-none absolute -top-0.5 -bottom-0.5 w-[2px] bg-[#F4F4F5]"
                 />

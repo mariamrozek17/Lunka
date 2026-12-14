@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { DisclaimerProvider } from "@/components/DisclaimerContext";
+import { LanguageProvider } from "@/context/LanguageContext";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -10,11 +11,13 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className="dark h-full antialiased" suppressHydrationWarning>
+    <html lang="pl" className="dark h-full antialiased" suppressHydrationWarning>
       <body className="min-h-screen lg:h-screen lg:overflow-hidden flex flex-col bg-[#09090B] text-[#F4F4F5] font-sans selection:bg-amber-500/25 selection:text-[#F4F4F5]">
-        <DisclaimerProvider>
-          <div className="flex-1 min-h-0 flex flex-col">{children}</div>
-        </DisclaimerProvider>
+        <LanguageProvider>
+          <DisclaimerProvider>
+            <div className="flex-1 min-h-0 flex flex-col">{children}</div>
+          </DisclaimerProvider>
+        </LanguageProvider>
       </body>
     </html>
   );

@@ -1,6 +1,8 @@
 "use client";
 
 import React, { useRef, useState } from "react";
+import { useLanguage } from "@/context/LanguageContext";
+import { SVG_ZONE_ITEMS, localizePathology } from "@/lib/i18n";
 import { validateClientXRayFile } from "@/lib/samples";
 import { cn } from "@/lib/utils";
 import type {
@@ -47,6 +49,7 @@ export function GradCamViewer({
   onUploadError,
   onReplaceFile,
 }: GradCamViewerProps) {
+  const { locale, t } = useLanguage();
   const replaceInputRef = useRef<HTMLInputElement | null>(null);
   const [opacity, setOpacity] = useState<number>(68);
   const [isDragging, setIsDragging] = useState<boolean>(false);
@@ -59,7 +62,7 @@ export function GradCamViewer({
     : null;
 
   const handleFile = (file: File) => {
-    const err = validateClientXRayFile(file);
+    const err = validateClientXRayFile(file, locale);
     if (err) {
       onUploadError?.(err);
       return;
@@ -68,9 +71,11 @@ export function GradCamViewer({
     onReplaceFile(file);
   };
 
+  const localizedPathology = localizePathology(selectedPathology, locale);
+
   return (
     <section
-      aria-label="Radiograph and Grad-CAM++ PACS Lightbox"
+      aria-label={t.lightboxAriaLabel}
       onDragOver={(e) => {
         e.preventDefault();
         setIsDragging(true);
@@ -105,7 +110,7 @@ export function GradCamViewer({
       {isDragging && (
         <div className="pointer-events-none absolute inset-0 z-50 flex items-center justify-center border-2 border-dashed border-[#F4F4F5] bg-black/80">
           <span className="font-mono text-xs uppercase tracking-[0.14em] text-[#F4F4F5]">
-            Drop Radiograph to Analyze
+            {t.dropReplaceOverlay}
           </span>
         </div>
       )}
@@ -119,8 +124,8 @@ export function GradCamViewer({
           </div>
           <div className="text-[#71717A]">
             {inferenceMetadata.calibration_method === "platt_scaling"
-              ? "PLATT SCALING"
-              : "RAW SIGMOID"}{" "}
+              ? t.plattScaling
+              : t.rawSigmoid}{" "}
             · {inputMetadata.original_dimensions[0]}×{inputMetadata.original_dimensions[1]}{" "}
             {inputMetadata.detected_format}
           </div>
@@ -135,7 +140,7 @@ export function GradCamViewer({
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={previewSrc}
-            alt={`Aligned chest X-ray preview (${inputMetadata.filename})`}
+            alt={t.previewAlt(inputMetadata.filename)}
             decoding="sync"
             draggable={false}
             data-testid="radiograph-preview-img"
@@ -147,7 +152,7 @@ export function GradCamViewer({
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={heatmapSrc}
-              alt={`Grad-CAM++ heatmap overlay for ${selectedPathology}`}
+              alt={t.heatmapAlt(localizedPathology)}
               decoding="sync"
               draggable={false}
               data-testid="gradcam-heatmap-layer"
@@ -236,16 +241,8 @@ export function GradCamViewer({
                 strokeWidth="0.45"
                 strokeDasharray="2 1.5"
               />
-              {[
-                { x: 1.5, y: 2.2, w: 14.5, h: 4.4, tx: 2.5, ty: 5.3, label: "R UPPER", card: false },
-                { x: 1.5, y: 35.2, w: 11.2, h: 4.4, tx: 2.5, ty: 38.3, label: "R MID", card: false },
-                { x: 1.5, y: 69.2, w: 14.5, h: 4.4, tx: 2.5, ty: 72.3, label: "R LOWER", card: false },
-                { x: 84.0, y: 2.2, w: 14.5, h: 4.4, tx: 85.0, ty: 5.3, label: "L UPPER", card: false },
-                { x: 87.3, y: 35.2, w: 11.2, h: 4.4, tx: 88.3, ty: 38.3, label: "L MID", card: false },
-                { x: 84.0, y: 69.2, w: 14.5, h: 4.4, tx: 85.0, ty: 72.3, label: "L LOWER", card: false },
-                { x: 35.6, y: 79.8, w: 28.8, h: 4.4, tx: 36.6, ty: 82.9, label: "CARDIOMEDIASTINAL", card: true },
-              ].map((item) => (
-                <g key={item.label}>
+              {SVG_ZONE_ITEMS.map((item) => (
+                <g key={item.key}>
                   <rect
                     x={item.x}
                     y={item.y}
@@ -260,10 +257,10 @@ export function GradCamViewer({
                     x={item.tx}
                     y={item.ty}
                     fill={item.card ? "rgba(245,158,11,0.95)" : "rgba(244,244,245,0.92)"}
-                    fontSize={item.card ? "2.65" : "2.8"}
+                    fontSize={item.fontSize[locale]}
                     fontFamily="monospace"
                   >
-                    {item.label}
+                    {item.label[locale]}
                   </text>
                 </g>
               ))}
@@ -279,7 +276,7 @@ export function GradCamViewer({
             htmlFor="heatmap-opacity-slider"
             className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#A1A1AA]"
           >
-            Opacity
+            {t.opacityLabel}
           </label>
           <input
             id="heatmap-opacity-slider"
@@ -299,7 +296,7 @@ export function GradCamViewer({
             className="pacs-slider w-28 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 sm:w-40"
           />
           <span className="w-10 text-right font-mono tabular-nums text-[11px] text-[#F4F4F5]">
-            {showOverlay ? `${opacity}%` : "OFF"}
+            {showOverlay ? `${opacity}%` : t.opacityOff}
           </span>
         </div>
 
@@ -319,7 +316,7 @@ export function GradCamViewer({
                 : "text-[#71717A] hover:bg-[#111113] hover:text-[#A1A1AA]",
             )}
           >
-            Heatmap [H]
+            {t.toggleHeatmap}
           </button>
 
           <button
@@ -333,7 +330,7 @@ export function GradCamViewer({
                 : "text-[#71717A] hover:bg-[#111113] hover:text-[#A1A1AA]",
             )}
           >
-            6-Zone Grid [G]
+            {t.toggleZoneGrid}
           </button>
 
           <button
@@ -343,7 +340,7 @@ export function GradCamViewer({
             onClick={() => replaceInputRef.current?.click()}
             className="px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.08em] text-[#A1A1AA] transition hover:bg-[#111113] hover:text-[#F4F4F5] disabled:opacity-45"
           >
-            Replace Image
+            {t.replaceImage}
           </button>
         </div>
       </div>

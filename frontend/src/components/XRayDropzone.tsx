@@ -2,6 +2,8 @@
 
 import React, { useRef, useState } from "react";
 import { Upload } from "lucide-react";
+import { useLanguage } from "@/context/LanguageContext";
+import { PRESET_COPY } from "@/lib/i18n";
 import {
   SAMPLE_PRESETS,
   fetchSamplePresetFile,
@@ -23,13 +25,14 @@ export function XRayDropzone({
   isLoading,
   onFileSelected,
 }: XRayDropzoneProps) {
+  const { locale, t } = useLanguage();
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [clientError, setClientError] = useState<string | null>(null);
   const [loadingPresetId, setLoadingPresetId] = useState<string | null>(null);
 
   const handleFile = (file: File) => {
-    const err = validateClientXRayFile(file);
+    const err = validateClientXRayFile(file, locale);
     if (err) {
       setClientError(err);
       return;
@@ -52,11 +55,12 @@ export function XRayDropzone({
     if (isLoading || loadingPresetId) return;
     setClientError(null);
     setLoadingPresetId(preset.id);
+    const localizedLabel = PRESET_COPY[preset.id]?.[locale]?.label ?? preset.label;
     try {
       const file = await fetchSamplePresetFile(preset);
       onFileSelected(file, preset.id);
     } catch {
-      setClientError(`Failed to load sample radiograph "${preset.label}".`);
+      setClientError(t.presetFetchError(localizedLabel));
     } finally {
       setLoadingPresetId(null);
     }
@@ -110,14 +114,10 @@ export function XRayDropzone({
 
           <Upload className="mb-3 h-5 w-5 text-[#A1A1AA]" />
           <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#71717A]">
-            Radiograph Input · PNG / JPEG · Max 15 MB
+            {t.dropzoneHint}
           </p>
-          <p className="mt-1.5 text-sm font-medium text-[#F4F4F5]">
-            Drop frontal chest X-ray here or click to browse
-          </p>
-          <p className="mt-1 font-mono text-[11px] text-[#71717A]">
-            Processed strictly in volatile memory · zero disk storage
-          </p>
+          <p className="mt-1.5 text-sm font-medium text-[#F4F4F5]">{t.dropzoneTitle}</p>
+          <p className="mt-1 font-mono text-[11px] text-[#71717A]">{t.dropzoneSub}</p>
           {activeFilename && (
             <span className="mt-3 border border-[#222225] bg-[#111113] px-2 py-0.5 font-mono text-[10px] text-[#A1A1AA]">
               {activeFilename}
@@ -137,12 +137,13 @@ export function XRayDropzone({
 
         <div>
           <p className="mb-2 text-center font-mono text-[10px] uppercase tracking-[0.12em] text-[#71717A]">
-            Validation Consensus Presets
+            {t.presetsHeading}
           </p>
           <div className="grid grid-cols-3 gap-2">
             {SAMPLE_PRESETS.map((preset) => {
               const isSelected = activePresetId === preset.id;
               const isFetching = loadingPresetId === preset.id;
+              const localized = PRESET_COPY[preset.id]?.[locale];
               return (
                 <button
                   key={preset.id}
@@ -159,10 +160,10 @@ export function XRayDropzone({
                   )}
                 >
                   <span className="block text-[11px] font-medium text-[#F4F4F5]">
-                    {isFetching ? "Loading..." : preset.label}
+                    {isFetching ? t.presetLoading : (localized?.label ?? preset.label)}
                   </span>
                   <span className="mt-0.5 block truncate font-mono text-[10px] text-[#71717A]">
-                    {preset.subtitle}
+                    {localized?.subtitle ?? preset.subtitle}
                   </span>
                 </button>
               );

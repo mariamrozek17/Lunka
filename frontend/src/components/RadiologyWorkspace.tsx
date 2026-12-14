@@ -10,6 +10,8 @@ import { GradCamViewer } from "@/components/GradCamViewer";
 import { ModelSelector } from "@/components/ModelSelector";
 import { OodWarningAlert } from "@/components/OodWarningAlert";
 import { XRayDropzone } from "@/components/XRayDropzone";
+import { useLanguage } from "@/context/LanguageContext";
+import { PRESET_COPY } from "@/lib/i18n";
 import {
   API_BASE_URL,
   ApiClientError,
@@ -25,6 +27,7 @@ import {
 import { cn } from "@/lib/utils";
 import type {
   AnalyzeResponse,
+  Disclaimer,
   ExplainClassesMode,
   HeatmapColormap,
   ModelInfo,
@@ -40,7 +43,8 @@ interface ApiErrorDisplay {
 }
 
 export function RadiologyWorkspace() {
-  const { disclaimer, setDisclaimer } = useDisclaimer();
+  const { setDisclaimer } = useDisclaimer();
+  const { locale, t } = useLanguage();
 
   // Backend metadata state
   const [models, setModels] = useState<ModelInfo[]>([]);
@@ -72,7 +76,7 @@ export function RadiologyWorkspace() {
   const analyzeSeqRef = useRef<number>(0);
 
   const applyBackendMetadata = useCallback(
-    (modelsRes: { models: ModelInfo[]; disclaimer: typeof disclaimer }) => {
+    (modelsRes: { models: ModelInfo[]; disclaimer: Disclaimer }) => {
       setModels(modelsRes.models);
       setDisclaimer(modelsRes.disclaimer);
       setBackendOfflineError(null);
@@ -330,18 +334,19 @@ export function RadiologyWorkspace() {
     if (isAnalyzing || loadingPresetId) return;
     setInspectorUploadError(null);
     setLoadingPresetId(preset.id);
+    const localizedLabel = PRESET_COPY[preset.id]?.[locale]?.label ?? preset.label;
     try {
       const file = await fetchSamplePresetFile(preset);
       handleFileSelected(file, preset.id);
     } catch {
-      setInspectorUploadError(`Failed to load "${preset.label}".`);
+      setInspectorUploadError(t.presetFetchError(localizedLabel));
     } finally {
       setLoadingPresetId(null);
     }
   };
 
   const handleInspectorUpload = (file: File) => {
-    const err = validateClientXRayFile(file);
+    const err = validateClientXRayFile(file, locale);
     if (err) {
       setInspectorUploadError(err);
       return;
@@ -422,7 +427,7 @@ export function RadiologyWorkspace() {
           className="flex items-center gap-2 border-b border-[#222225] bg-[#111113] px-4 py-1.5 font-mono text-[11px] text-[#A1A1AA]"
         >
           <Loader2 className="h-3 w-3 animate-spin text-[#F59E0B]" />
-          <span>Connecting to inference service · loading neural network weights...</span>
+          <span>{t.backendLoading}</span>
         </div>
       )}
 
@@ -442,7 +447,7 @@ export function RadiologyWorkspace() {
             className="inline-flex items-center gap-1.5 rounded border border-red-400/40 bg-red-950/70 px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.08em] text-red-100 hover:bg-red-900/70 disabled:opacity-50"
           >
             <RefreshCw className={cn("h-3 w-3", isBootstrapping && "animate-spin")} />
-            Retry
+            {t.retryBtn}
           </button>
         </div>
       )}
@@ -473,11 +478,9 @@ export function RadiologyWorkspace() {
             >
               <Loader2 className="mb-3 h-6 w-6 animate-spin text-[#F4F4F5]" />
               <p className="font-mono text-xs uppercase tracking-[0.12em] text-[#F4F4F5]">
-                Running Inference &amp; Grad-CAM++
+                {t.runningHeadline}
               </p>
-              <p className="mt-1 font-mono text-[11px] text-[#71717A]">
-                Volatile RAM preprocessing · calibrated forward pass · 512×512 overlay
-              </p>
+              <p className="mt-1 font-mono text-[11px] text-[#71717A]">{t.runningSub}</p>
             </div>
           ) : (
             <XRayDropzone
@@ -499,7 +502,7 @@ export function RadiologyWorkspace() {
             <div className="border-b border-[#222225] bg-[#111113] px-4 py-2.5">
               <div className="mb-1.5 flex items-center justify-between gap-2">
                 <span className="shrink-0 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#71717A]">
-                  Study Input
+                  {t.studyInputLabel}
                 </span>
                 <span className="min-w-0 truncate font-mono text-[10px] text-[#A1A1AA]">
                   {selectedFile?.name ?? analysis.input_metadata.filename}
@@ -509,17 +512,13 @@ export function RadiologyWorkspace() {
                 {SAMPLE_PRESETS.map((preset) => {
                   const isActive = activePresetId === preset.id;
                   const isFetching = loadingPresetId === preset.id;
-                  const compactLabel =
-                    preset.id === "cardiomegaly_edema"
-                      ? "Cardio + Edema"
-                      : preset.id === "normal"
-                        ? "Normal"
-                        : preset.label;
+                  const localizedPreset = PRESET_COPY[preset.id]?.[locale];
+                  const compactLabel = localizedPreset?.compactLabel ?? preset.label;
                   return (
                     <button
                       key={preset.id}
                       type="button"
-                      title={preset.subtitle}
+                      title={localizedPreset?.subtitle ?? preset.subtitle}
                       disabled={isAnalyzing || Boolean(loadingPresetId)}
                       data-testid={`sample-preset-${preset.id}`}
                       onClick={() => void handleInspectorPreset(preset)}
@@ -556,7 +555,7 @@ export function RadiologyWorkspace() {
                   onClick={() => inspectorInputRef.current?.click()}
                   className="shrink-0 rounded border border-[#27272A] bg-[#18181B] px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.08em] text-[#F4F4F5] transition hover:border-[#52525B] disabled:opacity-50"
                 >
-                  Upload
+                  {t.uploadBtn}
                 </button>
               </div>
               {inspectorUploadError && (
@@ -595,7 +594,7 @@ export function RadiologyWorkspace() {
                   onClick={handleRetryAnalysis}
                   className="rounded border border-red-400/40 bg-red-950/70 px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.08em] text-red-100 hover:bg-red-900/70"
                 >
-                  Retry
+                  {t.retryBtn}
                 </button>
               )}
             </div>
@@ -615,15 +614,16 @@ export function RadiologyWorkspace() {
               />
 
               <DescriptionPanel
-                description={analysis.description}
-                disclaimer={disclaimer}
-                modelDisplayName={analysis.model_used.display_name}
+                modelUsed={analysis.model_used}
+                predictions={analysis.predictions}
+                heatmaps={analysis.explainability.heatmaps}
+                calibrationMethod={analysis.inference_metadata.calibration_method}
               />
             </>
           ) : isAnalyzing ? (
             <div className="divide-y divide-[#222225]">
               <div className="px-4 py-6 font-mono text-[11px] text-[#71717A]">
-                COMPUTING CALIBRATED PROBABILITIES &amp; GRAD-CAM++...
+                {t.runningHeadline.toUpperCase()}...
               </div>
               <div className="space-y-3 p-4">
                 <div className="h-6 animate-pulse bg-[#111113]" />
@@ -637,27 +637,25 @@ export function RadiologyWorkspace() {
             <div className="divide-y divide-[#222225] text-[11px]">
               <div className="px-4 py-3">
                 <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#71717A]">
-                  Workstation Status
+                  {t.statusHeading}
                 </p>
-                <p className="mt-1 text-xs text-[#A1A1AA]">
-                  Awaiting chest radiograph input from dropzone or validation preset.
-                </p>
+                <p className="mt-1 text-xs text-[#A1A1AA]">{t.statusAwaiting}</p>
               </div>
               <div className="px-4 py-3 font-mono text-[10px] leading-relaxed text-[#71717A]">
                 <p className="mb-1.5 font-semibold uppercase tracking-[0.12em] text-[#A1A1AA]">
-                  Bounded Pathology Scope
+                  {t.scopeHeading}
                 </p>
-                <p>Atelectasis · Cardiomegaly · Consolidation · Edema · Pleural Effusion</p>
+                <p>{t.scopeList}</p>
               </div>
               <div className="px-4 py-3 font-mono text-[10px] leading-relaxed text-[#71717A]">
                 <p className="mb-1.5 font-semibold uppercase tracking-[0.12em] text-[#A1A1AA]">
-                  Keyboard Shortcuts
+                  {t.shortcutsHeading}
                 </p>
                 <div className="grid grid-cols-2 gap-1">
-                  <span>[H] Toggle Heatmap</span>
-                  <span>[G] Toggle 6-Zone Grid</span>
-                  <span>[1–5] Select Target Class</span>
-                  <span>[RAM] Zero Disk Storage</span>
+                  <span>{t.shortcutH}</span>
+                  <span>{t.shortcutG}</span>
+                  <span>{t.shortcutDigits}</span>
+                  <span>{t.shortcutRam}</span>
                 </div>
               </div>
             </div>
