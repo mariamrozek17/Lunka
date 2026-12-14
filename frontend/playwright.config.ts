@@ -23,7 +23,7 @@ export default defineConfig({
   },
   reporter: [["list"], ["html", { open: "never", outputFolder: "../tests/e2e/playwright-report" }]],
   use: {
-    baseURL: process.env.E2E_BASE_URL ?? "http://localhost:3000",
+    baseURL: process.env.E2E_BASE_URL ?? "http://127.0.0.1:3000",
     viewport: { width: 1440, height: 900 },
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
@@ -47,19 +47,19 @@ export default defineConfig({
       timeout: 60_000,
       env: {
         ...process.env,
-        CORS_ORIGINS: "http://localhost:3000",
+        CORS_ORIGINS: "http://localhost:3000,http://127.0.0.1:3000",
         NO_ALBUMENTATIONS_UPDATE: "1",
       },
     },
     {
       command: "pnpm start:standalone",
       cwd: __dirname,
-      url: "http://localhost:3000",
+      url: "http://127.0.0.1:3000",
       reuseExistingServer: !process.env.CI,
       timeout: 60_000,
       env: {
         ...process.env,
-        NEXT_PUBLIC_API_BASE_URL: "http://localhost:8000",
+        NEXT_PUBLIC_API_BASE_URL: "http://127.0.0.1:8000",
       },
     },
   ],

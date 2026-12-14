@@ -10,14 +10,14 @@ services:
       DEVICE: ${DEVICE:-cpu}
       MODEL_LOAD_STRATEGY: ${MODEL_LOAD_STRATEGY:-preload}
       INFERENCE_TIMEOUT_SECONDS: ${INFERENCE_TIMEOUT_SECONDS:-30}
-      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000}
       MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-15}
       NO_ALBUMENTATIONS_UPDATE: "1"
     volumes:
       - ./ml/artifacts:/app/ml/artifacts:ro
       - xrv_cache:/root/.torchxrayvision
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://localhost:8000/api/v1/health"]
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/api/v1/health"]
       interval: 20s
       timeout: 10s
       retries: 6
@@ -29,7 +29,7 @@ services:
       context: ./frontend
       dockerfile: Dockerfile
       args:
-        NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-http://localhost:8000}
+        NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-http://127.0.0.1:8000}
     container_name: lunka-frontend
     ports:
       - "3000:3000"

@@ -28,7 +28,7 @@ class Settings(BaseSettings):
     calibration_file: str = "ml/artifacts/calibration_and_thresholds.json"
     benchmark_file: str = "ml/artifacts/benchmark_results.json"
 
-    cors_origins: str = "http://localhost:3000"
+    cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
     max_upload_mb: int = 15
     executor_max_workers: int = 2
 
