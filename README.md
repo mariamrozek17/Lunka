@@ -48,7 +48,7 @@ Run `start_lunka.bat` from the repository root:
 start_lunka.bat
 ```
 
-This launches FastAPI (`http://127.0.0.1:8000`) and the Next.js standalone server (`http://127.0.0.1:3000`), waits for `/api/v1/health`, and opens the workstation in your browser.
+This launches FastAPI (`http://127.0.0.1:8000`) and the Next.js standalone server (`http://127.0.0.1:3000`), waits for `/api/v1/health`, and opens the workstation in your browser. Ready-to-upload test radiographs are located in [demo_samples/](demo_samples/README.md).
 
 ### Manual Start (Backend & Frontend)
 
