@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { Loader2 } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
 import { SVG_ZONE_ITEMS, localizePathology } from "@/lib/i18n";
 import { validateClientXRayFile } from "@/lib/samples";
@@ -15,6 +16,7 @@ interface GradCamViewerProps {
   onToggleOverlay: () => void;
   showZoneGrid: boolean;
   onToggleZoneGrid: () => void;
+  isAnalyzing?: boolean;
   onUploadError?: (msg: string | null) => void;
   onReplaceFile: (file: File) => void;
 }
@@ -35,6 +37,7 @@ export function GradCamViewer({
   onToggleOverlay,
   showZoneGrid,
   onToggleZoneGrid,
+  isAnalyzing = false,
   onUploadError,
   onReplaceFile,
 }: GradCamViewerProps) {
@@ -85,6 +88,17 @@ export function GradCamViewer({
           <span className="font-mono text-xs uppercase tracking-[0.14em] text-[#F4F4F5]">
             {t.dropReplaceOverlay}
           </span>
+        </div>
+      )}
+
+      {/* Minimal loading overlay during model switch or replacement analysis */}
+      {isAnalyzing && (
+        <div
+          data-testid="viewer-analyzing-overlay"
+          className="absolute inset-0 z-40 flex flex-col items-center justify-center bg-black/75 p-6 text-center"
+        >
+          <Loader2 className="mb-2.5 h-6 w-6 animate-spin text-[#F4F4F5]" />
+          <p className="font-mono text-xs text-[#F4F4F5]">{t.runningHeadline}</p>
         </div>
       )}
 
@@ -262,17 +276,17 @@ export function GradCamViewer({
         <div
           role="group"
           aria-label="Lightbox Controls"
-          className="inline-flex flex-wrap items-center divide-x divide-[#222225] border border-[#222225] bg-[#09090B]"
+          className="inline-flex flex-wrap items-center gap-1.5 bg-[#09090B]"
         >
           <button
             type="button"
             data-testid="toggle-overlay-btn"
             onClick={onToggleOverlay}
             className={cn(
-              "whitespace-nowrap px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.08em] transition",
+              "whitespace-nowrap border px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.08em] transition",
               showOverlay
-                ? "bg-[#1F1F24] text-[#F4F4F5]"
-                : "text-[#71717A] hover:bg-[#111113] hover:text-[#A1A1AA]",
+                ? "bg-[#202024] text-zinc-100 border-zinc-600"
+                : "bg-transparent text-zinc-500 border-zinc-800 hover:text-zinc-300",
             )}
           >
             {t.toggleHeatmap} ·{" "}
@@ -284,10 +298,10 @@ export function GradCamViewer({
             data-testid="toggle-zone-grid-btn"
             onClick={onToggleZoneGrid}
             className={cn(
-              "whitespace-nowrap px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.08em] transition",
+              "whitespace-nowrap border px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.08em] transition",
               showZoneGrid
-                ? "bg-amber-500/10 text-[#F59E0B]"
-                : "text-[#71717A] hover:bg-[#111113] hover:text-[#A1A1AA]",
+                ? "bg-[#202024] text-zinc-100 border-zinc-600"
+                : "bg-transparent text-zinc-500 border-zinc-800 hover:text-zinc-300",
             )}
           >
             {t.toggleZoneGrid}

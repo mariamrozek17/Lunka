@@ -392,6 +392,7 @@ export function RadiologyWorkspace() {
               onToggleOverlay={() => setShowOverlay((prev) => !prev)}
               showZoneGrid={showZoneGrid}
               onToggleZoneGrid={() => setShowZoneGrid((prev) => !prev)}
+              isAnalyzing={isAnalyzing}
               onUploadError={setInspectorUploadError}
               onReplaceFile={(file) => handleFileSelected(file)}
             />
@@ -400,11 +401,10 @@ export function RadiologyWorkspace() {
               data-testid="viewer-loading-skeleton"
               className="flex flex-1 min-h-[380px] flex-col items-center justify-center bg-black p-8 text-center"
             >
-              <Loader2 className="mb-3 h-6 w-6 animate-spin text-[#F4F4F5]" />
-              <p className="font-mono text-xs uppercase tracking-[0.12em] text-[#F4F4F5]">
+              <Loader2 className="mb-2.5 h-6 w-6 animate-spin text-[#F4F4F5]" />
+              <p className="font-mono text-xs text-[#F4F4F5]">
                 {t.runningHeadline}
               </p>
-              <p className="mt-1 font-mono text-[11px] text-[#71717A]">{t.runningSub}</p>
             </div>
           ) : (
             <XRayDropzone
@@ -479,7 +479,7 @@ export function RadiologyWorkspace() {
           ) : isAnalyzing ? (
             <div className="divide-y divide-[#222225]">
               <div className="px-4 py-6 font-mono text-[11px] text-[#71717A]">
-                {t.runningHeadline.toUpperCase()}...
+                {t.runningHeadline}
               </div>
               <div className="space-y-3 p-4">
                 <div className="h-6 animate-pulse bg-[#111113]" />

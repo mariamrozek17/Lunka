@@ -235,8 +235,7 @@ export const UI_COPY = {
     retryBtn: "Ponów",
 
     uploadBtn: "Wgraj plik",
-    runningHeadline: "Wykonywanie inferencji i Grad-CAM++",
-    runningSub: "Przetwarzanie w pamięci RAM · kalibracja Platta · mapa 512×512",
+    runningHeadline: "Analizowanie...",
 
     lightboxAriaLabel: "Przeglądarka PACS radiogramu i mapy Grad-CAM++",
     dropReplaceOverlay: "Upuść radiogram do analizy",
@@ -301,8 +300,7 @@ export const UI_COPY = {
     retryBtn: "Retry",
 
     uploadBtn: "Upload",
-    runningHeadline: "Running Inference & Grad-CAM++",
-    runningSub: "Volatile RAM preprocessing · calibrated forward pass · 512×512 overlay",
+    runningHeadline: "Analyzing...",
 
     lightboxAriaLabel: "Radiograph and Grad-CAM++ PACS Lightbox",
     dropReplaceOverlay: "Drop Radiograph to Analyze",
