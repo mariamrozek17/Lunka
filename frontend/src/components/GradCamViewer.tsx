@@ -5,18 +5,11 @@ import { useLanguage } from "@/context/LanguageContext";
 import { SVG_ZONE_ITEMS, localizePathology } from "@/lib/i18n";
 import { validateClientXRayFile } from "@/lib/samples";
 import { cn } from "@/lib/utils";
-import type {
-  Explainability,
-  InferenceMetadata,
-  InputMetadata,
-  ModelUsed,
-} from "@/types/analysis";
+import type { Explainability, InputMetadata } from "@/types/analysis";
 
 interface GradCamViewerProps {
-  modelUsed: ModelUsed;
   inputMetadata: InputMetadata;
   explainability: Explainability;
-  inferenceMetadata: InferenceMetadata;
   selectedPathology: string;
   showOverlay: boolean;
   onToggleOverlay: () => void;
@@ -35,10 +28,8 @@ function ensurePngDataUri(raw: string): string {
 }
 
 export function GradCamViewer({
-  modelUsed,
   inputMetadata,
   explainability,
-  inferenceMetadata,
   selectedPathology,
   showOverlay,
   onToggleOverlay,
@@ -97,22 +88,8 @@ export function GradCamViewer({
         </div>
       )}
 
-      {/* Centered #000000 Canvas + Top-Left DICOM Monospace HUD */}
+      {/* Centered #000000 Canvas */}
       <div className="relative flex flex-1 min-h-[340px] items-center justify-center overflow-hidden p-3 sm:p-4">
-        {/* Top-Left DICOM HUD */}
-        <div className="pointer-events-none absolute top-2.5 left-3.5 z-40 font-mono tabular-nums text-[10px] leading-snug text-[#A1A1AA]">
-          <div className="text-[#F4F4F5]">
-            {modelUsed.model_id.toUpperCase()} · V{modelUsed.version}
-          </div>
-          <div className="text-[#71717A]">
-            {inferenceMetadata.calibration_method === "platt_scaling"
-              ? t.plattScaling
-              : t.rawSigmoid}{" "}
-            · {inputMetadata.original_dimensions[0]}×{inputMetadata.original_dimensions[1]}{" "}
-            {inputMetadata.detected_format}
-          </div>
-        </div>
-
         {/* Explicit Non-Zero 1:1 Square Lightbox Frame */}
         <div
           data-testid="gradcam-lightbox"

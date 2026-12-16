@@ -210,19 +210,27 @@ test.describe("Lunka PACS Workstation End-to-End Flow", () => {
     expect(renderStats.heatmap?.alphaMean).toBeGreaterThan(20);
 
     // Default locale is Polish ("pl"), row [1] is auto-selected, and removed chrome stays absent
+    const lightboxSection = page.locator("section").filter({ has: lightbox });
     await expect(langSelect).toHaveValue("pl");
     await expect(page.getByTestId("replace-image-btn")).toHaveCount(0);
     await expect(page.getByTestId("copy-report-btn")).toHaveCount(0);
+    await expect(lightboxSection).not.toContainText("SWIN_TINY_CHEXPERT");
     const firstRow = page.locator('[data-testid^="finding-row-"]').nth(0);
     await expect(firstRow).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByTestId("toggle-overlay-btn")).toHaveText("MAPA CIEPŁA · WYSIĘK OPŁUCNOWY");
     await expect(page.getByTestId("toggle-zone-grid-btn")).toHaveText("SIATKA 6 STREF");
     await expect(page.getByTestId("confidence-chart-panel")).toContainText("MACIERZ WYNIKÓW · 5 KLAS");
+    await expect(page.getByTestId("confidence-chart-panel")).not.toContainText("· L ");
     await expect(page.getByTestId("finding-row-Pleural Effusion")).toContainText("Wysięk opłucnowy");
     await expect(page.locator('[data-testid^="finding-row-"]')).toHaveCount(5);
-    await expect(page.getByTestId("description-panel")).toContainText("PODSUMOWANIE");
-    await expect(page.getByTestId("description-panel")).toContainText("WNIOSKI");
-    await expect(page.getByTestId("description-panel")).not.toContainText("Ograniczenie:");
+    const descPanel = page.getByTestId("description-panel");
+    await expect(descPanel).toContainText("AUTOMATYCZNE PODSUMOWANIE WYNIKÓW");
+    await expect(descPanel.locator("p")).toHaveCount(1);
+    await expect(descPanel).toContainText("Pozostałe oceniane klasy");
+    await expect(descPanel).not.toContainText("WNIOSKI");
+    await expect(descPanel).not.toContainText("OPIS ZMIAN");
+    await expect(descPanel).not.toContainText("klasę/y");
+    await expect(descPanel).not.toContainText("Ograniczenie:");
 
     // c. Interactive PACS Controls & Hotkeys
     const callsBeforeClientControls = analyzeCalls;
@@ -249,15 +257,19 @@ test.describe("Lunka PACS Workstation End-to-End Flow", () => {
     await expect(langSelect).toHaveValue("en");
     await expect(page.getByTestId("toggle-overlay-btn")).toHaveText(/HEATMAP · PLEURAL EFFUSION/i);
     await expect(page.getByTestId("toggle-zone-grid-btn")).toHaveText("6-Zone Grid");
-    await expect(page.getByTestId("description-panel")).toContainText("Automated Findings Summary");
-    await expect(page.getByTestId("description-panel")).toContainText("Impression");
-    await expect(page.getByTestId("description-panel")).not.toContainText("Limitation:");
+    await expect(descPanel).toContainText("Automated Findings Summary");
+    await expect(descPanel.locator("p")).toHaveCount(1);
+    await expect(descPanel).toContainText("Above-threshold signal");
+    await expect(descPanel).toContainText("remaining evaluated pathologies");
+    await expect(descPanel).not.toContainText("Impression");
+    await expect(descPanel).not.toContainText("Limitation:");
     await expect(zoneGrid).toContainText("CARDIOMEDIASTINAL");
 
     await langSelect.selectOption("pl");
     await expect(langSelect).toHaveValue("pl");
     await expect(page.getByTestId("toggle-overlay-btn")).toHaveText("MAPA CIEPŁA · WYSIĘK OPŁUCNOWY");
-    await expect(page.getByTestId("description-panel")).toContainText("AUTOMATYCZNE PODSUMOWANIE WYNIKÓW");
+    await expect(descPanel).toContainText("AUTOMATYCZNE PODSUMOWANIE WYNIKÓW");
+    await expect(descPanel.locator("p")).toHaveCount(1);
     await expect(zoneGrid).toContainText("ŚRÓDPIERSIE");
     expect(analyzeCalls).toBe(callsBeforeClientControls);
 
@@ -285,16 +297,16 @@ test.describe("Lunka PACS Workstation End-to-End Flow", () => {
     expect(analyzeCalls).toBe(callsBeforeClientControls);
 
     // d. Backbone Dropdown Switching (including rapid consecutive switch race test)
-    const lightboxSection = page.locator("section").filter({ has: lightbox });
-
     await modelSelect.selectOption("densenet121_chexpert");
     await modelSelect.selectOption("xrv_densenet121_chex");
+    await expect(modelSelect).toHaveValue("xrv_densenet121_chex");
     await expect(page.getByTestId("calibration-method-badge")).toContainText("SUROWY");
-    await expect(lightboxSection).toContainText("XRV_DENSENET121_CHEX");
+    await expect(lightboxSection).not.toContainText("XRV_DENSENET121_CHEX");
 
     await modelSelect.selectOption("swin_tiny_chexpert");
+    await expect(modelSelect).toHaveValue("swin_tiny_chexpert");
     await expect(page.getByTestId("calibration-method-badge")).toContainText("PLATT");
-    await expect(lightboxSection).toContainText("SWIN_TINY_CHEXPERT");
+    await expect(lightboxSection).not.toContainText("SWIN_TINY_CHEXPERT");
 
     // e. OOD & Validation Guards
     const colorPng = createSyntheticColorPngBuffer(128, 128);

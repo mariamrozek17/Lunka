@@ -392,10 +392,8 @@ export function RadiologyWorkspace() {
         <div className="relative flex flex-1 min-h-0 flex-col bg-black lg:min-w-0">
           {analysis ? (
             <GradCamViewer
-              modelUsed={analysis.model_used}
               inputMetadata={analysis.input_metadata}
               explainability={analysis.explainability}
-              inferenceMetadata={analysis.inference_metadata}
               selectedPathology={selectedPathology}
               showOverlay={showOverlay}
               onToggleOverlay={() => setShowOverlay((prev) => !prev)}
@@ -483,10 +481,8 @@ export function RadiologyWorkspace() {
               />
 
               <DescriptionPanel
-                modelUsed={analysis.model_used}
                 predictions={analysis.predictions}
                 heatmaps={analysis.explainability.heatmaps}
-                calibrationMethod={analysis.inference_metadata.calibration_method}
               />
             </>
           ) : isAnalyzing ? (

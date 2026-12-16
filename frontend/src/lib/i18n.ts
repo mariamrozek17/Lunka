@@ -1,10 +1,4 @@
-import type {
-  AnalyzeResponse,
-  HeatmapColormap,
-  HeatmapEntry,
-  ModelUsed,
-  Prediction,
-} from "@/types/analysis";
+import type { HeatmapColormap, HeatmapEntry, Prediction } from "@/types/analysis";
 
 export type Locale = "pl" | "en";
 
@@ -171,15 +165,6 @@ const MODEL_SHORT_LABELS: Record<string, Record<Locale, string>> = {
   xrv_densenet121_chex: { pl: "XRV Ref", en: "XRV Ref" },
 };
 
-const MODEL_FULL_LABELS: Record<string, Record<Locale, string>> = {
-  swin_tiny_chexpert: { pl: "Swin-Tiny · CheXpert", en: "Swin-Tiny · CheXpert" },
-  densenet121_chexpert: { pl: "DenseNet-121 · CheXpert", en: "DenseNet-121 · CheXpert" },
-  xrv_densenet121_chex: {
-    pl: "DenseNet-121 · Referencja XRV",
-    en: "DenseNet-121 · XRV Reference",
-  },
-};
-
 export const OOD_COPY: Record<
   string,
   Record<Locale, { title: string; description: string }>
@@ -263,8 +248,6 @@ export const UI_COPY = {
 
     lightboxAriaLabel: "Przeglądarka PACS radiogramu i mapy Grad-CAM++",
     dropReplaceOverlay: "Upuść radiogram do analizy",
-    plattScaling: "KALIBRACJA PLATTA",
-    rawSigmoid: "SUROWY SIGMOID",
     opacityLabel: "KRYCIE",
     opacityOff: "WYŁ.",
     toggleHeatmap: "MAPA CIEPŁA",
@@ -281,9 +264,6 @@ export const UI_COPY = {
     thresholdTooltip: (pct: string) => `Próg operacyjny: ${pct}%`,
 
     reportHeading: "AUTOMATYCZNE PODSUMOWANIE WYNIKÓW",
-    summaryHeading: "PODSUMOWANIE",
-    findingsHeading: "OPIS ZMIAN I UWAGA PRZESTRZENNA",
-    impressionHeading: "WNIOSKI",
 
     scopeHeading: "ZAKRES OCENIANYCH KLAS · 5",
     shortcutsHeading: "SKRÓTY KLAWISZOWE",
@@ -336,8 +316,6 @@ export const UI_COPY = {
 
     lightboxAriaLabel: "Radiograph and Grad-CAM++ PACS Lightbox",
     dropReplaceOverlay: "Drop Radiograph to Analyze",
-    plattScaling: "PLATT SCALING",
-    rawSigmoid: "RAW SIGMOID",
     opacityLabel: "Opacity",
     opacityOff: "OFF",
     toggleHeatmap: "Heatmap",
@@ -354,9 +332,6 @@ export const UI_COPY = {
     thresholdTooltip: (pct: string) => `Operating threshold: ${pct}%`,
 
     reportHeading: "Automated Findings Summary",
-    summaryHeading: "Summary",
-    findingsHeading: "Findings & Regional Attention",
-    impressionHeading: "Impression",
 
     scopeHeading: "TARGET PATHOLOGIES · 5",
     shortcutsHeading: "KEYBOARD SHORTCUTS",
@@ -383,10 +358,6 @@ export function getShortModelLabel(modelId: string, fallback: string, locale: Lo
   return MODEL_SHORT_LABELS[modelId]?.[locale] ?? fallback;
 }
 
-export function getFullModelLabel(modelId: string, fallback: string, locale: Locale): string {
-  return MODEL_FULL_LABELS[modelId]?.[locale] ?? fallback;
-}
-
 export function formatNaturalList(items: string[], locale: Locale): string {
   if (items.length === 0) return "";
   if (items.length === 1) return items[0];
@@ -398,156 +369,62 @@ export function formatNaturalList(items: string[], locale: Locale): string {
   return `${items.slice(0, -1).join(", ")}, and ${items[items.length - 1]}`;
 }
 
-export interface LocalizedReport {
-  summary: string;
-  findings: string[];
-  impression: string;
-  limitationsNotice: string;
-  modelLabel: string;
-}
-
-export function buildLocalizedReport(
+export function buildLocalizedSummary(
   params: {
-    modelUsed: ModelUsed;
     predictions: Prediction[];
     heatmaps: Record<string, HeatmapEntry>;
-    calibrationMethod: AnalyzeResponse["inference_metadata"]["calibration_method"];
   },
   locale: Locale,
-): LocalizedReport {
-  const { modelUsed, predictions, heatmaps, calibrationMethod } = params;
-  const modelLabel = getFullModelLabel(modelUsed.model_id, modelUsed.display_name, locale);
-
+): string {
+  const { predictions, heatmaps } = params;
   const positives = predictions.filter((p) => p.is_positive);
-  const borderline = predictions.filter(
-    (p) => !p.is_positive && p.calibrated_probability >= p.threshold * 0.75,
-  );
-  const low = predictions.filter(
-    (p) => !p.is_positive && p.calibrated_probability < p.threshold * 0.75,
-  );
 
-  const calTag =
-    calibrationMethod === "platt_scaling"
-      ? locale === "pl"
-        ? "kalibracja Platta"
-        : "Platt calibration"
-      : locale === "pl"
-        ? "surowy sigmoid"
-        : "raw sigmoid";
-
-  let summary: string;
-  if (positives.length > 0) {
-    const posList = formatNaturalList(
-      positives.map((p) => localizePathology(p.pathology, locale)),
-      locale,
-    );
-    summary =
-      locale === "pl"
-        ? `Automatyczna analiza badawcza (${modelLabel}, ${calTag}) wykryła ${positives.length} klasę/y powyżej skalibrowanego progu operacyjnego: ${posList}.`
-        : `Automated research analysis (${modelLabel}, ${calTag}) identified ${positives.length} target finding(s) exceeding calibrated operating thresholds: ${posList}.`;
-  } else {
-    summary =
-      locale === "pl"
-        ? `Automatyczna analiza badawcza (${modelLabel}, ${calTag}) nie wykazała żadnej z 5 ocenianych patologii powyżej skalibrowanych progów operacyjnych.`
-        : `Automated research analysis (${modelLabel}, ${calTag}) did not identify any of the 5 target findings above calibrated operating thresholds.`;
+  if (positives.length === 0) {
+    const top = predictions[0];
+    if (!top) {
+      return locale === "pl"
+        ? "Wszystkie 5 ocenianych klas CheXpert pozostaje poniżej swoich skalibrowanych progów operacyjnych."
+        : "All 5 evaluated CheXpert pathologies remain below their calibrated operating thresholds.";
+    }
+    const topName = localizePathology(top.pathology, locale);
+    const topPct = (top.calibrated_probability * 100).toFixed(1);
+    return locale === "pl"
+      ? `Wszystkie 5 ocenianych klas CheXpert pozostaje poniżej swoich skalibrowanych progów operacyjnych. Najwyższe prawdopodobieństwo odnotowano dla klasy ${topName} (${topPct}%).`
+      : `All 5 evaluated CheXpert pathologies remain below their calibrated operating thresholds. The highest probability was observed for ${topName} (${topPct}%).`;
   }
 
-  const findings: string[] = [];
-  for (const pred of [...positives, ...borderline]) {
+  const posItems = positives.map((pred) => {
     const name = localizePathology(pred.pathology, locale);
     const probPct = (pred.calibrated_probability * 100).toFixed(1);
-    const thrPct = (pred.threshold * 100).toFixed(1);
-    const isBorder = !pred.is_positive;
-    const isHigh = pred.is_positive && pred.confidence_tier === "HIGH";
-
-    let lead: string;
-    if (locale === "pl") {
-      if (isHigh) {
-        lead = `${name}: wysokie prawdopodobieństwo (${probPct}%, próg ${thrPct}%)`;
-      } else if (!isBorder) {
-        lead = `${name}: umiarkowane prawdopodobieństwo (${probPct}%, próg ${thrPct}%)`;
-      } else {
-        lead = `${name}: sygnał graniczny (${probPct}%, poniżej progu ${thrPct}%)`;
-      }
-    } else if (isHigh) {
-      lead = `${name}: High calibrated confidence (${probPct}%, threshold ${thrPct}%)`;
-    } else if (!isBorder) {
-      lead = `${name}: Moderate calibrated confidence (${probPct}%, threshold ${thrPct}%)`;
-    } else {
-      lead = `${name}: Borderline signal (${probPct}%, below threshold ${thrPct}%)`;
+    const zones = (heatmaps[pred.pathology]?.spatial_zones ?? []).slice(0, 2);
+    if (zones.length === 0) {
+      return `${name} (${probPct}%)`;
     }
+    const zoneText = formatNaturalList(
+      zones.map((z) => localizeZone(z, locale)),
+      locale,
+    );
+    return locale === "pl"
+      ? `${name} (${probPct}%, skupienie Grad-CAM++: ${zoneText})`
+      : `${name} (${probPct}%, Grad-CAM++ focus: ${zoneText})`;
+  });
 
-    const hm = heatmaps[pred.pathology];
-    const zones = hm?.spatial_zones ?? [];
-    if (zones.length > 0) {
-      const zoneText = formatNaturalList(
-        zones.map((z) => localizeZone(z, locale)),
-        locale,
-      );
-      findings.push(
-        locale === "pl"
-          ? `${lead}; uwaga Grad-CAM++ skupiona w obszarze: ${zoneText}.`
-          : `${lead}; Grad-CAM++ attention concentrated in the ${zoneText}.`,
-      );
-    } else if (isBorder) {
-      findings.push(
-        locale === "pl"
-          ? `${lead}; wymaga korelacji wzrokowej bez przekroczenia punktu operacyjnego.`
-          : `${lead}; warrants visual correlation without exceeding operating point.`,
-      );
-    } else {
-      findings.push(`${lead}.`);
+  const posList = formatNaturalList(posItems, locale);
+  const allPositive = positives.length === predictions.length;
+
+  if (locale === "pl") {
+    if (allPositive) {
+      return `Wszystkie 5 ocenianych klas przekroczyło skalibrowane progi operacyjne: ${posList}.`;
     }
+    const lead =
+      positives.length === 1
+        ? `Powyżej progu operacyjnego znalazła się klasa ${posList}.`
+        : `Powyżej skalibrowanego progu operacyjnego znalazły się klasy: ${posList}.`;
+    return `${lead} Pozostałe oceniane klasy pozostają poniżej swoich progów decyzyjnych.`;
   }
 
-  if (low.length > 0) {
-    const lowItems = low.map(
-      (p) => `${localizePathology(p.pathology, locale)} (${(p.calibrated_probability * 100).toFixed(1)}%)`,
-    );
-    const lowList = formatNaturalList(lowItems, locale);
-    findings.push(
-      locale === "pl"
-        ? `${lowList}: niskie prawdopodobieństwo poniżej progów operacyjnych.`
-        : `${lowList}: Low calibrated confidence below operating thresholds.`,
-    );
+  if (allPositive) {
+    return `All 5 evaluated CheXpert pathologies exceeded their calibrated operating thresholds: ${posList}.`;
   }
-
-  let impression: string;
-  if (positives.length > 0) {
-    const parts = positives.map((pred) => {
-      const name = localizePathology(pred.pathology, locale);
-      const zones = heatmaps[pred.pathology]?.spatial_zones ?? [];
-      if (zones.length > 0) {
-        const zStr = formatNaturalList(
-          zones.map((z) => localizeZone(z, locale)),
-          locale,
-        );
-        return `${name} (${zStr})`;
-      }
-      return name;
-    });
-    const partsText = formatNaturalList(parts, locale);
-    impression =
-      locale === "pl"
-        ? `Odchylenia przekraczające progi operacyjne: ${partsText} w zamkniętym zakresie 5 badanych klas.`
-        : `Findings exceeding operating thresholds: ${partsText} within the 5-pathology research scope.`;
-  } else {
-    impression =
-      locale === "pl"
-        ? "Brak patologii przekraczających skalibrowane progi operacyjne w zakresie 5 badanych klas."
-        : "No target pathologies exceeded calibrated operating thresholds within the 5-pathology research scope.";
-  }
-
-  const limitationsNotice =
-    locale === "pl"
-      ? "Opis wygenerowany deterministycznie wyłącznie na podstawie prawdopodobieństw 5 klas oraz map aktywacji Grad-CAM++. Nie jest wyrobem medycznym i nie może stanowić podstawy decyzji klinicznych."
-      : "Deterministic output grounded strictly in calibrated 5-class probabilities and Grad-CAM++ spatial activation. Not a certified medical device and must not guide clinical decisions.";
-
-  return {
-    summary,
-    findings,
-    impression,
-    limitationsNotice,
-    modelLabel,
-  };
+  return `Above-threshold signal was detected for ${posList}. The remaining evaluated pathologies stay below their calibrated operating thresholds.`;
 }

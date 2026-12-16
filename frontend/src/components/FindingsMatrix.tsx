@@ -101,7 +101,7 @@ export function FindingsMatrix({
                     {probPct.toFixed(1)}%
                   </span>
                   <span className="ml-2 text-[10px] text-[#71717A]">
-                    {t.thresholdPrefix} {thrPct.toFixed(1)}% · L {pred.raw_logit.toFixed(2)}
+                    {t.thresholdPrefix} {thrPct.toFixed(1)}%
                   </span>
                 </div>
               </div>
