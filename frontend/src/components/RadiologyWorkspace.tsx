@@ -317,15 +317,8 @@ export function RadiologyWorkspace() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [analysis, handleSelectPathology]);
 
-  const activeStandbyModel = models.find((m) => m.model_id === selectedModelId) ?? null;
   const standbyThresholds =
     MODEL_OPERATING_THRESHOLDS[selectedModelId] ?? MODEL_OPERATING_THRESHOLDS.swin_tiny_chexpert;
-  const standbyIsRaw = activeStandbyModel?.calibration_method === "none_raw_sigmoid";
-  const standbyCalLabel = standbyIsRaw ? t.calShortRaw : t.calShortPlatt;
-  const standbyThrLabel =
-    activeStandbyModel?.threshold_strategy === "xrv_native_op_threshs"
-      ? t.thrShortXrv
-      : t.thrShortYouden;
 
   return (
     <div className="flex flex-1 min-h-0 flex-col bg-[#09090B]">
@@ -474,8 +467,6 @@ export function RadiologyWorkspace() {
 
               <FindingsMatrix
                 predictions={analysis.predictions}
-                calibrationMethod={analysis.inference_metadata.calibration_method}
-                thresholdStrategy={analysis.inference_metadata.threshold_strategy}
                 selectedPathology={selectedPathology}
                 onSelectPathology={handleSelectPathology}
               />
@@ -510,7 +501,7 @@ export function RadiologyWorkspace() {
                     {t.scopeHeading}
                   </span>
                   <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#71717A]">
-                    {standbyCalLabel} · {standbyThrLabel}
+                    {t.calShortPlatt} · {t.thrShortYouden}
                   </span>
                 </div>
 

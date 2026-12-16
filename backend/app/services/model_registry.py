@@ -20,7 +20,7 @@ import torch.nn as nn
 
 from backend.app.core.config import Settings
 from backend.app.core.errors import APIError
-from ml.src.models.factory import XRVLogitAdapter, build_model
+from ml.src.models.factory import build_model
 from ml.src.models.registry_specs import TARGET_PATHOLOGIES, ModelSpec, get_model_spec
 from ml.src.utils.reproducibility import get_hardware_summary, resolve_device
 from ml.src.xai.gradcam import GradCAMPlusPlusExplainer
@@ -65,22 +65,6 @@ class ModelEntry:
                 self._active_count -= 1
 
 
-def _build_default_xrv_calibration(model: nn.Module) -> dict[str, Any]:
-    if isinstance(model, XRVLogitAdapter):
-        thresh_tensor = model.native_op_threshs.detach().cpu().tolist()
-        native_threshs = {
-            p: float(thresh_tensor[idx]) for idx, p in enumerate(TARGET_PATHOLOGIES)
-        }
-    else:
-        native_threshs = {p: 0.5 for p in TARGET_PATHOLOGIES}
-    return {
-        "calibration_method": "none_raw_sigmoid",
-        "threshold_strategy": "xrv_native_op_threshs",
-        "platt_params": None,
-        "native_op_threshs": native_threshs,
-    }
-
-
 class ModelRegistry:
     """Manages loaded ML models, calibration metadata, and bounded thread-pool execution."""
 
@@ -123,38 +107,29 @@ class ModelRegistry:
         entries: dict[str, ModelEntry] = {}
         for model_id in settings.served_model_ids:
             spec = get_model_spec(model_id)
+            if spec.is_reference:
+                raise ValueError(
+                    f"Reference model '{model_id}' is disabled in runtime serving."
+                )
             cal_entry = cal_models.get(model_id, {})
-            ckpt_path = (
-                None if spec.is_reference else settings.checkpoints_path / model_id / "best.pt"
-            )
+            ckpt_path = settings.checkpoints_path / model_id / "best.pt"
 
             def _make_loader(
                 m_id: str = model_id,
-                m_spec: ModelSpec = spec,
-                m_ckpt: Path | None = ckpt_path,
+                m_ckpt: Path = ckpt_path,
                 m_cal: dict[str, Any] = cal_entry,
             ) -> Callable[[], tuple[nn.Module, GradCAMPlusPlusExplainer, dict[str, Any]]]:
                 def _load() -> tuple[nn.Module, GradCAMPlusPlusExplainer, dict[str, Any]]:
-                    if m_spec.is_reference:
-                        model = build_model(m_id, pretrained=True)
-                        effective_cal = (
-                            m_cal
-                            if m_cal.get("calibration_method") == "none_raw_sigmoid"
-                            else _build_default_xrv_calibration(model)
+                    if not m_ckpt.exists():
+                        raise FileNotFoundError(f"Missing checkpoint at {m_ckpt}")
+                    if not m_cal or "platt_params" not in m_cal:
+                        raise ValueError(
+                            f"Missing Platt calibration entry for '{m_id}' in calibration JSON."
                         )
-                    else:
-                        if m_ckpt is None or not m_ckpt.exists():
-                            raise FileNotFoundError(f"Missing checkpoint at {m_ckpt}")
-                        if not m_cal or "platt_params" not in m_cal:
-                            raise ValueError(
-                                f"Missing Platt calibration entry for '{m_id}' in calibration JSON."
-                            )
-                        model = build_model(m_id, pretrained=False, checkpoint_path=m_ckpt)
-                        effective_cal = m_cal
-
+                    model = build_model(m_id, pretrained=False, checkpoint_path=m_ckpt)
                     model = model.to(device).eval()
                     explainer = GradCAMPlusPlusExplainer(model, m_id)
-                    return model, explainer, effective_cal
+                    return model, explainer, m_cal
 
                 return _load
 
@@ -330,11 +305,7 @@ class ModelRegistry:
         items: list[dict[str, Any]] = []
         for model_id, entry in self.entries.items():
             spec = entry.spec
-            arch = (
-                f"torchxrayvision:{spec.backbone_name}"
-                if spec.source == "torchxrayvision"
-                else spec.backbone_name
-            )
+            arch = spec.backbone_name
             gold_auroc = gold_models.get(model_id, {}).get("macro_auroc")
             internal_auroc = internal_models.get(model_id, {}).get("macro_auroc")
             items.append(

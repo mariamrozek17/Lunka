@@ -74,12 +74,6 @@ def cached_mock_models() -> dict[str, tuple[nn.Module, dict[str, object]]]:
         "platt_params": identity_platt,
         "youden_thresholds": youden_half,
     }
-    xrv_cal: dict[str, object] = {
-        "calibration_method": "none_raw_sigmoid",
-        "threshold_strategy": "xrv_native_op_threshs",
-        "platt_params": None,
-        "native_op_threshs": {p: 0.3 for p in TARGET_PATHOLOGIES},
-    }
     return {
         "densenet121_chexpert": (
             build_model("densenet121_chexpert", pretrained=False),
@@ -88,10 +82,6 @@ def cached_mock_models() -> dict[str, tuple[nn.Module, dict[str, object]]]:
         "swin_tiny_chexpert": (
             build_model("swin_tiny_chexpert", pretrained=False),
             custom_cal,
-        ),
-        "xrv_densenet121_chex": (
-            build_model("xrv_densenet121_chex", pretrained=False),
-            xrv_cal,
         ),
     }
 
@@ -109,7 +99,6 @@ def mock_benchmark_payload() -> dict[str, object]:
             "models": {
                 "densenet121_chexpert": {"macro_auroc": 0.8750},
                 "swin_tiny_chexpert": {"macro_auroc": 0.8724},
-                "xrv_densenet121_chex": {"macro_auroc": 0.8283},
             }
         },
     }

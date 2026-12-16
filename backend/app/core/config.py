@@ -35,7 +35,6 @@ class Settings(BaseSettings):
     served_model_ids: tuple[str, ...] = (
         "densenet121_chexpert",
         "swin_tiny_chexpert",
-        "xrv_densenet121_chex",
     )
     default_model_id: str = "swin_tiny_chexpert"
 

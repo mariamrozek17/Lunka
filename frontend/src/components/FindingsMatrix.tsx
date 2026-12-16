@@ -7,23 +7,16 @@ import type { Prediction } from "@/types/analysis";
 
 interface FindingsMatrixProps {
   predictions: Prediction[];
-  calibrationMethod: string;
-  thresholdStrategy: string;
   selectedPathology: string;
   onSelectPathology: (pathology: string) => void;
 }
 
 export function FindingsMatrix({
   predictions,
-  calibrationMethod,
-  thresholdStrategy,
   selectedPathology,
   onSelectPathology,
 }: FindingsMatrixProps) {
   const { locale, t } = useLanguage();
-  const isPlatt = calibrationMethod === "platt_scaling";
-  const calLabel = isPlatt ? t.calShortPlatt : t.calShortRaw;
-  const thrLabel = thresholdStrategy === "youden_j" ? t.thrShortYouden : t.thrShortXrv;
 
   return (
     <section
@@ -39,7 +32,7 @@ export function FindingsMatrix({
           data-testid="calibration-method-badge"
           className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#71717A]"
         >
-          {calLabel} · {thrLabel}
+          {t.calShortPlatt} · {t.thrShortYouden}
         </span>
       </div>
 

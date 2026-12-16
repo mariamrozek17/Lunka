@@ -17,8 +17,8 @@ from PIL import Image
 from backend.app.core.constants import DISPLAY_SIZE
 from backend.app.services.image_validator import ValidatedImage
 from backend.app.services.model_registry import ModelEntry
-from ml.src.datasets.transforms import build_eval_transforms, preprocess_for_xrv
-from ml.src.evaluation.calibration import apply_platt_scaling, sigmoid_np
+from ml.src.datasets.transforms import build_eval_transforms
+from ml.src.evaluation.calibration import apply_platt_scaling
 from ml.src.models.registry_specs import TARGET_PATHOLOGIES
 from ml.src.xai.gradcam import encode_rgba_png_base64, render_rgba_heatmap
 from ml.src.xai.zone_extractor import extract_spatial_zones
@@ -58,19 +58,8 @@ def _encode_gray_png_base64(gray_512: np.ndarray) -> str:
     return f"data:image/png;base64,{encoded}"
 
 
-def _build_aligned_preview(gray_uint8: np.ndarray, *, source: str) -> str:
+def _build_aligned_preview(gray_uint8: np.ndarray) -> str:
     """Build a 512x512 grayscale preview matching the model's exact spatial geometry."""
-    if source == "torchxrayvision":
-        h, w = gray_uint8.shape
-        crop_side = min(h, w)
-        top = (h - crop_side) // 2
-        left = (w - crop_side) // 2
-        cropped = gray_uint8[top : top + crop_side, left : left + crop_side]
-        resized = cv2.resize(
-            cropped, (DISPLAY_SIZE, DISPLAY_SIZE), interpolation=cv2.INTER_AREA
-        )
-        return _encode_gray_png_base64(resized)
-
     letterboxed = _PREVIEW_LETTERBOX(image=gray_uint8)["image"]
     return _encode_gray_png_base64(letterboxed)
 
@@ -100,16 +89,11 @@ def analyze_image(
     with entry.track_concurrency():
         t0 = time.perf_counter()
         target_h, target_w = entry.spec.input_size
-        if entry.spec.source == "torchxrayvision":
-            input_tensor = preprocess_for_xrv(
-                validated.gray_uint8, image_size=target_h
-            ).unsqueeze(0)
-        else:
-            rgb_stacked = np.stack([validated.gray_uint8] * 3, axis=-1)
-            transform = build_eval_transforms(image_size=target_h, use_clahe=False)
-            input_tensor = transform(image=rgb_stacked)["image"].unsqueeze(0)
+        rgb_stacked = np.stack([validated.gray_uint8] * 3, axis=-1)
+        transform = build_eval_transforms(image_size=target_h, use_clahe=False)
+        input_tensor = transform(image=rgb_stacked)["image"].unsqueeze(0)
 
-        preview_uri = _build_aligned_preview(validated.gray_uint8, source=entry.spec.source)
+        preview_uri = _build_aligned_preview(validated.gray_uint8)
         preprocessing_ms = (time.perf_counter() - t0) * 1000.0
 
         t1 = time.perf_counter()
@@ -125,16 +109,11 @@ def analyze_image(
             entry.calibration.get("threshold_strategy", entry.spec.threshold_strategy)
         )
 
-        if cal_method == "platt_scaling":
-            platt_params = entry.calibration["platt_params"]
-            cal_probs = apply_platt_scaling(logits_np, platt_params)[0]
-            thresholds_map = entry.calibration["youden_thresholds"]
-        elif cal_method == "none_raw_sigmoid":
-            # xrv_densenet121_chex: pure sigmoid(raw_logits) + native op_threshs
-            cal_probs = sigmoid_np(logits_np)[0]
-            thresholds_map = entry.calibration["native_op_threshs"]
-        else:
+        if cal_method != "platt_scaling":
             raise ValueError(f"Unsupported calibration_method '{cal_method}'.")
+        platt_params = entry.calibration["platt_params"]
+        cal_probs = apply_platt_scaling(logits_np, platt_params)[0]
+        thresholds_map = entry.calibration["youden_thresholds"]
 
         predictions: list[dict[str, Any]] = []
         prob_by_idx: list[tuple[int, float]] = []

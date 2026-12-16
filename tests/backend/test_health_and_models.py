@@ -21,30 +21,25 @@ def test_health_endpoint_and_disclaimer_header(client: TestClient) -> None:
     assert parsed.loaded_models == [
         "densenet121_chexpert",
         "swin_tiny_chexpert",
-        "xrv_densenet121_chex",
     ]
 
 
-def test_models_endpoint_contracts_and_xrv_calibration(client: TestClient) -> None:
+def test_models_endpoint_contracts(client: TestClient) -> None:
     resp = client.get("/api/v1/models")
     assert resp.status_code == 200
     assert resp.headers.get(DISCLAIMER_HEADER_NAME) == DISCLAIMER_HEADER_VALUE
 
     parsed = ModelsResponse.model_validate(resp.json())
     assert parsed.disclaimer.regulatory_classification == "RESEARCH_AND_EDUCATIONAL_ONLY"
-    assert len(parsed.models) == 3
+    assert len(parsed.models) == 2
 
     by_id = {m.model_id: m for m in parsed.models}
+    assert "xrv_densenet121_chex" not in by_id
     assert by_id["densenet121_chexpert"].calibration_method == "platt_scaling"
     assert by_id["densenet121_chexpert"].threshold_strategy == "youden_j"
     assert by_id["swin_tiny_chexpert"].calibration_method == "platt_scaling"
+    assert by_id["swin_tiny_chexpert"].threshold_strategy == "youden_j"
     assert by_id["swin_tiny_chexpert"].benchmark_metrics.gold_test_macro_auroc == 0.8724
-
-    xrv = by_id["xrv_densenet121_chex"]
-    assert xrv.is_reference is True
-    assert xrv.calibration_method == "none_raw_sigmoid"
-    assert xrv.threshold_strategy == "xrv_native_op_threshs"
-    assert xrv.benchmark_metrics.internal_test_macro_auroc is None
 
 
 def test_multipart_spool_limit_in_memory_privacy_and_routes(client: TestClient) -> None:

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import json
 import threading
 from pathlib import Path
 
@@ -72,7 +71,7 @@ async def test_concurrent_mixed_models_serialization(build_mock_app) -> None:
         "swin_tiny_chexpert",
         "densenet121_chexpert",
         "densenet121_chexpert",
-        "xrv_densenet121_chex",
+        "swin_tiny_chexpert",
     ]
 
     async with app.router.lifespan_context(app):
@@ -89,7 +88,7 @@ async def test_concurrent_mixed_models_serialization(build_mock_app) -> None:
             responses = await asyncio.gather(*tasks)
 
         assert all(r.status_code == 200 for r in responses)
-        for mid in ("swin_tiny_chexpert", "densenet121_chexpert", "xrv_densenet121_chex"):
+        for mid in ("swin_tiny_chexpert", "densenet121_chexpert"):
             assert app.state.registry.entries[mid].max_concurrency_observed == 1
 
 
@@ -109,14 +108,13 @@ def _load_real_or_synthetic_cxr() -> tuple[str, bytes, str]:
 async def test_live_rtx_3060_checkpoints_and_latency() -> None:
     app = create_app(settings=Settings(device="cuda", model_load_strategy="preload"))
     filename, img_bytes, mime = _load_real_or_synthetic_cxr()
-    cal_data = json.loads(_CAL_JSON.read_text(encoding="utf-8"))["models"]
-    xrv_expected_threshs = cal_data["xrv_densenet121_chex"]["native_op_threshs"]
 
     async with app.router.lifespan_context(app):
         assert app.state.registry.device.type == "cuda"
+        assert set(app.state.registry.entries) == {"densenet121_chexpert", "swin_tiny_chexpert"}
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://test") as ac:
-            for mid in ("densenet121_chexpert", "swin_tiny_chexpert", "xrv_densenet121_chex"):
+            for mid in ("densenet121_chexpert", "swin_tiny_chexpert"):
                 # Warm-up request (initializes cuDNN/GPU kernels)
                 warmup = await ac.post(
                     "/api/v1/analyze",
@@ -138,12 +136,6 @@ async def test_live_rtx_3060_checkpoints_and_latency() -> None:
                 assert parsed.inference_metadata.total_latency_ms < 500.0, (
                     f"{mid} warm latency {parsed.inference_metadata.total_latency_ms}ms >= 500ms"
                 )
-
-                if mid == "xrv_densenet121_chex":
-                    for pred in parsed.predictions:
-                        assert pred.threshold == pytest.approx(
-                            float(xrv_expected_threshs[pred.pathology]), abs=1e-4
-                        )
 
             # 5 concurrent live requests on swin_tiny_chexpert
             concurrent_tasks = [

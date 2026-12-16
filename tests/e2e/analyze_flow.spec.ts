@@ -120,14 +120,15 @@ test.describe("Lunka PACS Workstation End-to-End Flow", () => {
     const headerHeight1440 = await page.locator("header").evaluate((el) => el.getBoundingClientRect().height);
     expect(headerHeight1440).toBeLessThanOrEqual(48);
 
-    // Verify all 3 unified header controls are present (scope & colormap dropdowns hidden)
+    // Verify only the 2 active calibrated models appear in header dropdown
     const modelSelect = page.getByTestId("model-select");
     await expect(page.getByTestId("explain-mode-select")).toHaveCount(0);
     await expect(page.getByTestId("colormap-select")).toHaveCount(0);
     await expect(modelSelect).toBeEnabled();
+    await expect(modelSelect.locator("option")).toHaveCount(2);
     await expect(modelSelect).toContainText("Swin-Tiny");
     await expect(modelSelect).toContainText("DenseNet-121");
-    await expect(modelSelect).toContainText("XRV Ref");
+    await expect(modelSelect).not.toContainText("XRV Ref");
     await expect(page.getByTestId("header-upload-btn")).toBeVisible();
     await expect(langSelect).toBeVisible();
 
@@ -296,12 +297,11 @@ test.describe("Lunka PACS Workstation End-to-End Flow", () => {
     }
     expect(analyzeCalls).toBe(callsBeforeClientControls);
 
-    // d. Backbone Dropdown Switching (including rapid consecutive switch race test)
+    // d. Backbone Dropdown Switching between Swin-Tiny and DenseNet-121
     await modelSelect.selectOption("densenet121_chexpert");
-    await modelSelect.selectOption("xrv_densenet121_chex");
-    await expect(modelSelect).toHaveValue("xrv_densenet121_chex");
-    await expect(page.getByTestId("calibration-method-badge")).toContainText("SUROWY");
-    await expect(lightboxSection).not.toContainText("XRV_DENSENET121_CHEX");
+    await expect(modelSelect).toHaveValue("densenet121_chexpert");
+    await expect(page.getByTestId("calibration-method-badge")).toContainText("PLATT");
+    await expect(lightboxSection).not.toContainText("DENSENET121_CHEXPERT");
 
     await modelSelect.selectOption("swin_tiny_chexpert");
     await expect(modelSelect).toHaveValue("swin_tiny_chexpert");
@@ -387,9 +387,10 @@ test.describe("Lunka PACS Workstation End-to-End Flow", () => {
     await page.getByTestId("retry-backend-btn").click();
     await expect(offlineBanner).toBeHidden();
     await expect(page.getByTestId("model-select")).toBeEnabled();
+    await expect(page.getByTestId("model-select").locator("option")).toHaveCount(2);
     await expect(page.getByTestId("model-select")).toContainText("Swin-Tiny");
     await expect(page.getByTestId("model-select")).toContainText("DenseNet-121");
-    await expect(page.getByTestId("model-select")).toContainText("XRV Ref");
+    await expect(page.getByTestId("model-select")).not.toContainText("XRV Ref");
 
     expect(pageErrors, `Uncaught page errors observed: ${pageErrors.join(" | ")}`).toEqual([]);
   });

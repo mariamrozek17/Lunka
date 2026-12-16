@@ -4,10 +4,8 @@ from __future__ import annotations
 
 import base64
 import io
-import math
 
 import numpy as np
-import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 
@@ -77,7 +75,7 @@ def test_analyze_happy_path_png_and_jpeg(client: TestClient) -> None:
     assert resp_jpg.json()["input_metadata"]["detected_format"] == "JPEG"
 
 
-def test_analyze_explain_classes_modes_and_xrv_calibration(client: TestClient) -> None:
+def test_analyze_explain_classes_modes_and_unregistered_xrv(client: TestClient) -> None:
     png_bytes = make_cxr_like_png()
 
     resp_all = client.post(
@@ -98,20 +96,14 @@ def test_analyze_explain_classes_modes_and_xrv_calibration(client: TestClient) -
     assert resp_none.status_code == 200
     assert len(resp_none.json()["explainability"]["heatmaps"]) == 0
 
-    # TorchXRayVision reference uses raw sigmoid and injected native_op_threshs (0.3)
+    # Retired reference model must be rejected as unregistered
     resp_xrv = client.post(
         "/api/v1/analyze",
         files={"file": ("cxr.png", png_bytes, "image/png")},
         data={"model_id": "xrv_densenet121_chex"},
     )
-    assert resp_xrv.status_code == 200
-    parsed_xrv = AnalyzeResponse.model_validate(resp_xrv.json())
-    assert parsed_xrv.inference_metadata.calibration_method == "none_raw_sigmoid"
-    assert parsed_xrv.inference_metadata.threshold_strategy == "xrv_native_op_threshs"
-    for pred in parsed_xrv.predictions:
-        assert pred.threshold == pytest.approx(0.3)
-        expected_prob = 1.0 / (1.0 + math.exp(-pred.raw_logit))
-        assert pred.calibrated_probability == pytest.approx(expected_prob, abs=5e-4)
+    assert resp_xrv.status_code == 422
+    assert resp_xrv.json()["error"]["code"] == "UNKNOWN_MODEL_ID"
 
 
 def test_analyze_error_contracts_and_disclaimer_preservation(client: TestClient) -> None:

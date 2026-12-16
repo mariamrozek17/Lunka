@@ -25,13 +25,6 @@ export const MODEL_OPERATING_THRESHOLDS: Record<string, Record<string, number>> 
     Edema: 0.24294750576089955,
     "Pleural Effusion": 0.385512740333754,
   },
-  xrv_densenet121_chex: {
-    Atelectasis: 0.19889689981937408,
-    Cardiomegaly: 0.1971236914396286,
-    Consolidation: 0.05710573121905327,
-    Edema: 0.14352169632911682,
-    "Pleural Effusion": 0.2721267640590668,
-  },
 };
 
 const PATHOLOGY_LABELS: Record<string, Record<Locale, string>> = {
@@ -162,7 +155,6 @@ export const SVG_ZONE_ITEMS: SvgZoneItem[] = [
 const MODEL_SHORT_LABELS: Record<string, Record<Locale, string>> = {
   swin_tiny_chexpert: { pl: "Swin-Tiny", en: "Swin-Tiny" },
   densenet121_chexpert: { pl: "DenseNet-121", en: "DenseNet-121" },
-  xrv_densenet121_chex: { pl: "XRV Ref", en: "XRV Ref" },
 };
 
 export const OOD_COPY: Record<
@@ -257,9 +249,7 @@ export const UI_COPY = {
 
     findingsHeader: "MACIERZ WYNIKÓW · 5 KLAS",
     calShortPlatt: "PLATT",
-    calShortRaw: "SUROWY",
     thrShortYouden: "YOUDEN J",
-    thrShortXrv: "PRÓG XRV",
     thresholdPrefix: "PRÓG",
     thresholdTooltip: (pct: string) => `Próg operacyjny: ${pct}%`,
 
@@ -325,9 +315,7 @@ export const UI_COPY = {
 
     findingsHeader: "Findings Matrix · 5 Targets",
     calShortPlatt: "PLATT",
-    calShortRaw: "RAW SIGMOID",
     thrShortYouden: "YOUDEN J",
-    thrShortXrv: "XRV THR",
     thresholdPrefix: "THR",
     thresholdTooltip: (pct: string) => `Operating threshold: ${pct}%`,
 
