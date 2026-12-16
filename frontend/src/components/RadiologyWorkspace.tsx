@@ -51,7 +51,7 @@ export function RadiologyWorkspace() {
   // User selection & XAI configuration state
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [selectedModelId, setSelectedModelId] = useState<string>(DEFAULT_MODEL_ID);
-  const [colormap, setColormap] = useState<HeatmapColormap>("inferno");
+  const [colormap] = useState<HeatmapColormap>("inferno");
 
   // Viewer overlay controls (shared with keyboard shortcuts)
   const [showOverlay, setShowOverlay] = useState<boolean>(true);
@@ -255,19 +255,6 @@ export function RadiologyWorkspace() {
     }
   };
 
-  const handleColormapChange = (nextColormap: HeatmapColormap) => {
-    if (nextColormap === colormap) return;
-    setColormap(nextColormap);
-    if (selectedFile) {
-      void executeAnalysis({
-        file: selectedFile,
-        modelId: selectedModelId,
-        cmap: nextColormap,
-        preservePathology: selectedPathology,
-      });
-    }
-  };
-
   const handleSelectPathology = useCallback((pathology: string) => {
     setSelectedPathology(pathology);
     setShowOverlay(true);
@@ -364,8 +351,6 @@ export function RadiologyWorkspace() {
         onSelectModel={handleSelectModel}
         onTriggerUpload={() => headerInputRef.current?.click()}
         isBusy={isAnalyzing}
-        colormap={colormap}
-        onColormapChange={handleColormapChange}
       />
 
       {/* Non-Blocking Cold-Start Loading Strip */}

@@ -3,7 +3,7 @@
 import { useLanguage } from "@/context/LanguageContext";
 import { getShortModelLabel, type Locale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import type { HeatmapColormap, ModelInfo } from "@/types/analysis";
+import type { ModelInfo } from "@/types/analysis";
 
 interface ModelSelectorProps {
   models: ModelInfo[];
@@ -11,8 +11,6 @@ interface ModelSelectorProps {
   onSelectModel: (modelId: string) => void;
   onTriggerUpload: () => void;
   isBusy?: boolean;
-  colormap: HeatmapColormap;
-  onColormapChange: (cmap: HeatmapColormap) => void;
   disabled?: boolean;
 }
 
@@ -25,8 +23,6 @@ export function ModelSelector({
   onSelectModel,
   onTriggerUpload,
   isBusy = false,
-  colormap,
-  onColormapChange,
   disabled = false,
 }: ModelSelectorProps) {
   const { locale, setLocale, t } = useLanguage();
@@ -41,7 +37,7 @@ export function ModelSelector({
         <span className="text-xs font-semibold tracking-[0.16em] text-[#F4F4F5]">LUNKA</span>
       </div>
 
-      {/* Right: 4 Compact Controls (Upload, Model, Colormap, Language) */}
+      {/* Right: 3 Compact Controls (Upload, Model, Language) */}
       <div className="flex flex-wrap items-center justify-end gap-1.5 md:flex-nowrap lg:gap-2">
         <button
           type="button"
@@ -83,20 +79,6 @@ export function ModelSelector({
               {t.loadingBackbones}
             </option>
           )}
-        </select>
-
-        {/* Colormap Selector */}
-        <select
-          aria-label={t.colormapAriaLabel}
-          data-testid="colormap-select"
-          disabled={disabled}
-          value={colormap}
-          onChange={(e) => onColormapChange(e.target.value as HeatmapColormap)}
-          className={cn(CONTROL_SELECT_CLASS, "uppercase")}
-        >
-          <option value="inferno">{t.colormaps.inferno}</option>
-          <option value="turbo">{t.colormaps.turbo}</option>
-          <option value="jet">{t.colormaps.jet}</option>
         </select>
 
         {/* Language Selector */}

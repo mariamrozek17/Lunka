@@ -120,15 +120,15 @@ test.describe("Lunka PACS Workstation End-to-End Flow", () => {
     const headerHeight1440 = await page.locator("header").evaluate((el) => el.getBoundingClientRect().height);
     expect(headerHeight1440).toBeLessThanOrEqual(48);
 
-    // Verify all 4 unified header controls are present (Grad-CAM++ scope dropdown removed)
+    // Verify all 3 unified header controls are present (scope & colormap dropdowns hidden)
     const modelSelect = page.getByTestId("model-select");
     await expect(page.getByTestId("explain-mode-select")).toHaveCount(0);
+    await expect(page.getByTestId("colormap-select")).toHaveCount(0);
     await expect(modelSelect).toBeEnabled();
     await expect(modelSelect).toContainText("Swin-Tiny");
     await expect(modelSelect).toContainText("DenseNet-121");
     await expect(modelSelect).toContainText("XRV Ref");
     await expect(page.getByTestId("header-upload-btn")).toBeVisible();
-    await expect(page.getByTestId("colormap-select")).toBeVisible();
     await expect(langSelect).toBeVisible();
 
     await page.setViewportSize({ width: 1280, height: 800 });
@@ -355,8 +355,6 @@ test.describe("Lunka PACS Workstation End-to-End Flow", () => {
 
     // Standby viewport and header dropdowns respond immediately without main-thread lockup
     await expect(page.getByTestId("header-upload-btn")).toBeVisible();
-    await page.getByTestId("colormap-select").selectOption("turbo");
-    await expect(page.getByTestId("colormap-select")).toHaveValue("turbo");
     await page.getByTestId("lang-select").selectOption("en");
     await expect(page.getByTestId("lang-select")).toHaveValue("en");
 
