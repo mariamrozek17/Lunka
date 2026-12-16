@@ -3,11 +3,7 @@
 import { useLanguage } from "@/context/LanguageContext";
 import { getShortModelLabel, type Locale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import type {
-  ExplainClassesMode,
-  HeatmapColormap,
-  ModelInfo,
-} from "@/types/analysis";
+import type { HeatmapColormap, ModelInfo } from "@/types/analysis";
 
 interface ModelSelectorProps {
   models: ModelInfo[];
@@ -15,8 +11,6 @@ interface ModelSelectorProps {
   onSelectModel: (modelId: string) => void;
   onTriggerUpload: () => void;
   isBusy?: boolean;
-  explainClasses: ExplainClassesMode;
-  onExplainClassesChange: (mode: ExplainClassesMode) => void;
   colormap: HeatmapColormap;
   onColormapChange: (cmap: HeatmapColormap) => void;
   disabled?: boolean;
@@ -31,8 +25,6 @@ export function ModelSelector({
   onSelectModel,
   onTriggerUpload,
   isBusy = false,
-  explainClasses,
-  onExplainClassesChange,
   colormap,
   onColormapChange,
   disabled = false,
@@ -49,7 +41,7 @@ export function ModelSelector({
         <span className="text-xs font-semibold tracking-[0.16em] text-[#F4F4F5]">LUNKA</span>
       </div>
 
-      {/* Right: Upload Button + Uniform Monochrome <select> Controls */}
+      {/* Right: 4 Compact Controls (Upload, Model, Colormap, Language) */}
       <div className="flex flex-wrap items-center justify-end gap-1.5 md:flex-nowrap lg:gap-2">
         <button
           type="button"
@@ -91,20 +83,6 @@ export function ModelSelector({
               {t.loadingBackbones}
             </option>
           )}
-        </select>
-
-        {/* Grad-CAM++ Scope Selector */}
-        <select
-          aria-label={t.scopeGroupLabel}
-          data-testid="explain-mode-select"
-          disabled={disabled}
-          value={explainClasses}
-          onChange={(e) => onExplainClassesChange(e.target.value as ExplainClassesMode)}
-          className={CONTROL_SELECT_CLASS}
-        >
-          <option value="positive_or_top1">{t.scopeTop1Pos}</option>
-          <option value="all">{t.scopeAll5}</option>
-          <option value="none">{t.scopeOff}</option>
         </select>
 
         {/* Colormap Selector */}

@@ -292,13 +292,14 @@ export function GradCamViewer({
             data-testid="toggle-overlay-btn"
             onClick={onToggleOverlay}
             className={cn(
-              "px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.08em] transition",
+              "whitespace-nowrap px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.08em] transition",
               showOverlay
                 ? "bg-[#1F1F24] text-[#F4F4F5]"
                 : "text-[#71717A] hover:bg-[#111113] hover:text-[#A1A1AA]",
             )}
           >
-            {t.toggleHeatmap}
+            {t.toggleHeatmap} ·{" "}
+            {localizedPathology.toLocaleUpperCase(locale === "pl" ? "pl-PL" : "en-US")}
           </button>
 
           <button
@@ -306,7 +307,7 @@ export function GradCamViewer({
             data-testid="toggle-zone-grid-btn"
             onClick={onToggleZoneGrid}
             className={cn(
-              "px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.08em] transition",
+              "whitespace-nowrap px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.08em] transition",
               showZoneGrid
                 ? "bg-amber-500/10 text-[#F59E0B]"
                 : "text-[#71717A] hover:bg-[#111113] hover:text-[#A1A1AA]",

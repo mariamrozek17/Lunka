@@ -227,10 +227,6 @@ export const UI_COPY = {
     headerAriaLabel: "Nagłówek stacji roboczej i wybór modelu",
     backboneGroupLabel: "Model diagnostyczny",
     loadingBackbones: "Ładowanie modeli...",
-    scopeGroupLabel: "Zakres Grad-CAM++",
-    scopeTop1Pos: "Top-1 / Dodatnie",
-    scopeAll5: "Wszystkie 5",
-    scopeOff: "Wył.",
     colormapAriaLabel: "Paleta mapy ciepła",
     colormaps: {
       inferno: "Inferno",
@@ -283,7 +279,6 @@ export const UI_COPY = {
     thrShortXrv: "PRÓG XRV",
     thresholdPrefix: "PRÓG",
     thresholdTooltip: (pct: string) => `Próg operacyjny: ${pct}%`,
-    camComputing: "· CAM...",
 
     reportHeading: "AUTOMATYCZNE PODSUMOWANIE WYNIKÓW",
     summaryHeading: "PODSUMOWANIE",
@@ -305,10 +300,6 @@ export const UI_COPY = {
     headerAriaLabel: "Workstation Header and Model Controls",
     backboneGroupLabel: "Neural Network Backbone",
     loadingBackbones: "Loading models...",
-    scopeGroupLabel: "Grad-CAM++ Scope",
-    scopeTop1Pos: "Top-1 / Pos",
-    scopeAll5: "All 5",
-    scopeOff: "Off",
     colormapAriaLabel: "Heatmap Colormap",
     colormaps: {
       inferno: "Inferno",
@@ -361,7 +352,6 @@ export const UI_COPY = {
     thrShortXrv: "XRV THR",
     thresholdPrefix: "THR",
     thresholdTooltip: (pct: string) => `Operating threshold: ${pct}%`,
-    camComputing: "· CAM...",
 
     reportHeading: "Automated Findings Summary",
     summaryHeading: "Summary",

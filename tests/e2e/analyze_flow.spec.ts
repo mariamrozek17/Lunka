@@ -120,16 +120,16 @@ test.describe("Lunka PACS Workstation End-to-End Flow", () => {
     const headerHeight1440 = await page.locator("header").evaluate((el) => el.getBoundingClientRect().height);
     expect(headerHeight1440).toBeLessThanOrEqual(48);
 
-    // Verify all uniform header controls are present and enabled before running analysis
+    // Verify all 4 unified header controls are present (Grad-CAM++ scope dropdown removed)
     const modelSelect = page.getByTestId("model-select");
-    const explainSelect = page.getByTestId("explain-mode-select");
+    await expect(page.getByTestId("explain-mode-select")).toHaveCount(0);
     await expect(modelSelect).toBeEnabled();
     await expect(modelSelect).toContainText("Swin-Tiny");
     await expect(modelSelect).toContainText("DenseNet-121");
     await expect(modelSelect).toContainText("XRV Ref");
-    await expect(explainSelect).toBeEnabled();
-    await expect(explainSelect).toHaveValue("positive_or_top1");
     await expect(page.getByTestId("header-upload-btn")).toBeVisible();
+    await expect(page.getByTestId("colormap-select")).toBeVisible();
+    await expect(langSelect).toBeVisible();
 
     await page.setViewportSize({ width: 1280, height: 800 });
     const headerHeight1280 = await page.locator("header").evaluate((el) => el.getBoundingClientRect().height);
@@ -209,11 +209,13 @@ test.describe("Lunka PACS Workstation End-to-End Flow", () => {
     expect(renderStats.heatmap?.naturalHeight).toBe(512);
     expect(renderStats.heatmap?.alphaMean).toBeGreaterThan(20);
 
-    // Default locale is Polish ("pl") and removed chrome stays absent
+    // Default locale is Polish ("pl"), row [1] is auto-selected, and removed chrome stays absent
     await expect(langSelect).toHaveValue("pl");
     await expect(page.getByTestId("replace-image-btn")).toHaveCount(0);
     await expect(page.getByTestId("copy-report-btn")).toHaveCount(0);
-    await expect(page.getByTestId("toggle-overlay-btn")).toHaveText("MAPA CIEPŁA");
+    const firstRow = page.locator('[data-testid^="finding-row-"]').nth(0);
+    await expect(firstRow).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByTestId("toggle-overlay-btn")).toHaveText("MAPA CIEPŁA · WYSIĘK OPŁUCNOWY");
     await expect(page.getByTestId("toggle-zone-grid-btn")).toHaveText("SIATKA 6 STREF");
     await expect(page.getByTestId("confidence-chart-panel")).toContainText("MACIERZ WYNIKÓW · 5 KLAS");
     await expect(page.getByTestId("finding-row-Pleural Effusion")).toContainText("Wysięk opłucnowy");
@@ -242,10 +244,10 @@ test.describe("Lunka PACS Workstation End-to-End Flow", () => {
     await expect(zoneGrid).toContainText("ŚRÓDPIERSIE");
     expect(analyzeCalls).toBe(callsBeforeClientControls);
 
-    // Verify PL <-> EN dropdown toggle translates report & SVG zones instantly without backend calls
+    // Verify PL <-> EN dropdown toggle translates report, bottom button & SVG zones with zero backend calls
     await langSelect.selectOption("en");
     await expect(langSelect).toHaveValue("en");
-    await expect(page.getByTestId("toggle-overlay-btn")).toHaveText("Heatmap");
+    await expect(page.getByTestId("toggle-overlay-btn")).toHaveText(/HEATMAP · PLEURAL EFFUSION/i);
     await expect(page.getByTestId("toggle-zone-grid-btn")).toHaveText("6-Zone Grid");
     await expect(page.getByTestId("description-panel")).toContainText("Automated Findings Summary");
     await expect(page.getByTestId("description-panel")).toContainText("Impression");
@@ -254,28 +256,36 @@ test.describe("Lunka PACS Workstation End-to-End Flow", () => {
 
     await langSelect.selectOption("pl");
     await expect(langSelect).toHaveValue("pl");
+    await expect(page.getByTestId("toggle-overlay-btn")).toHaveText("MAPA CIEPŁA · WYSIĘK OPŁUCNOWY");
     await expect(page.getByTestId("description-panel")).toContainText("AUTOMATYCZNE PODSUMOWANIE WYNIKÓW");
     await expect(zoneGrid).toContainText("ŚRÓDPIERSIE");
     expect(analyzeCalls).toBe(callsBeforeClientControls);
 
-    // Click Consolidation row (or press hotkey 4) to trigger lazy explain_classes="all" upgrade via scope dropdown
+    // Toggle overlay OFF, then click Consolidation row -> re-enables overlay in 0 ms with ZERO backend calls
+    await page.keyboard.press("h");
+    await expect(heatmapImg).toHaveCSS("opacity", "0");
+
     await page.getByTestId("finding-row-Consolidation").click();
     await expect(page.getByTestId("finding-row-Consolidation")).toHaveAttribute("aria-pressed", "true");
-    await expect(explainSelect).toHaveValue("all");
+    await expect(heatmapImg).toHaveCSS("opacity", "0.35");
+    await expect(page.getByTestId("toggle-overlay-btn")).toHaveText("MAPA CIEPŁA · KONSOLIDACJA");
     await expect(heatmapImg).toHaveAttribute(
       "alt",
       "Nakładka mapy ciepła Grad-CAM++ dla: Konsolidacja",
     );
+    expect(analyzeCalls).toBe(callsBeforeClientControls);
 
-    // Press key 4 to verify hotkey row selection updates active target cleanly
-    const fourthRow = page.locator('[data-testid^="finding-row-"]').nth(3);
-    await page.keyboard.press("4");
-    await expect(fourthRow).toHaveAttribute("aria-pressed", "true");
+    // Cycle hotkeys 1..5 to verify all 5 heatmaps switch instantaneously without backend requests
+    for (const digit of ["1", "2", "3", "4", "5"]) {
+      const targetRow = page.locator('[data-testid^="finding-row-"]').nth(Number(digit) - 1);
+      await page.keyboard.press(digit);
+      await expect(targetRow).toHaveAttribute("aria-pressed", "true");
+      await expect(heatmapImg).toHaveCSS("opacity", "0.35");
+    }
+    expect(analyzeCalls).toBe(callsBeforeClientControls);
 
-    // d. Backbone & Scope Dropdown Switching (including rapid consecutive switch race test)
+    // d. Backbone Dropdown Switching (including rapid consecutive switch race test)
     const lightboxSection = page.locator("section").filter({ has: lightbox });
-    await explainSelect.selectOption("positive_or_top1");
-    await expect(explainSelect).toHaveValue("positive_or_top1");
 
     await modelSelect.selectOption("densenet121_chexpert");
     await modelSelect.selectOption("xrv_densenet121_chex");
@@ -345,10 +355,10 @@ test.describe("Lunka PACS Workstation End-to-End Flow", () => {
 
     // Standby viewport and header dropdowns respond immediately without main-thread lockup
     await expect(page.getByTestId("header-upload-btn")).toBeVisible();
-    await page.getByTestId("explain-mode-select").selectOption("all");
-    await expect(page.getByTestId("explain-mode-select")).toHaveValue("all");
     await page.getByTestId("colormap-select").selectOption("turbo");
     await expect(page.getByTestId("colormap-select")).toHaveValue("turbo");
+    await page.getByTestId("lang-select").selectOption("en");
+    await expect(page.getByTestId("lang-select")).toHaveValue("en");
 
     const rafDeltaMs = await page.evaluate(
       () =>

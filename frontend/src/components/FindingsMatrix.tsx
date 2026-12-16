@@ -11,7 +11,6 @@ interface FindingsMatrixProps {
   thresholdStrategy: string;
   selectedPathology: string;
   onSelectPathology: (pathology: string) => void;
-  isUpgradingAll?: boolean;
 }
 
 export function FindingsMatrix({
@@ -20,7 +19,6 @@ export function FindingsMatrix({
   thresholdStrategy,
   selectedPathology,
   onSelectPathology,
-  isUpgradingAll = false,
 }: FindingsMatrixProps) {
   const { locale, t } = useLanguage();
   const isPlatt = calibrationMethod === "platt_scaling";
@@ -62,10 +60,10 @@ export function FindingsMatrix({
               data-testid={`finding-row-${pred.pathology}`}
               onClick={() => onSelectPathology(pred.pathology)}
               className={cn(
-                "block w-full border-l-2 px-4 py-2.5 text-left transition",
+                "block w-full cursor-pointer border-l-2 px-4 py-2.5 text-left transition-colors",
                 isSelected
-                  ? "border-l-amber-500 bg-[#131316]"
-                  : "border-l-transparent bg-[#09090B] hover:bg-[#111113]/60",
+                  ? "border-l-amber-500 bg-[#16161A]"
+                  : "border-l-transparent bg-[#09090B] hover:bg-[#121215]",
               )}
             >
               <div className="mb-1.5 flex items-center justify-between gap-2">
@@ -78,18 +76,15 @@ export function FindingsMatrix({
                       "truncate text-xs",
                       pred.is_positive
                         ? "font-medium text-[#F4F4F5]"
-                        : isBorderline || isSelected
-                          ? "font-normal text-[#A1A1AA]"
-                          : "font-normal text-[#71717A]",
+                        : isSelected
+                          ? "font-medium text-[#E4E4E7]"
+                          : isBorderline
+                            ? "font-normal text-[#A1A1AA]"
+                            : "font-normal text-[#71717A]",
                     )}
                   >
                     {localizedName}
                   </span>
-                  {isSelected && isUpgradingAll && (
-                    <span className="font-mono text-[9px] uppercase tracking-[0.08em] text-[#A1A1AA]">
-                      {t.camComputing}
-                    </span>
-                  )}
                 </div>
 
                 <div className="shrink-0 font-mono tabular-nums text-right">

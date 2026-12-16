@@ -179,7 +179,7 @@ export interface AnalyzeRequestParams {
 export async function analyzeXRay({
   file,
   modelId,
-  explainClasses = "positive_or_top1",
+  explainClasses = "all",
   colormap = "inferno",
   signal,
 }: AnalyzeRequestParams): Promise<AnalyzeResponse> {

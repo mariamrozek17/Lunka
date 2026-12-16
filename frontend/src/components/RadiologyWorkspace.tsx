@@ -27,7 +27,6 @@ import { cn } from "@/lib/utils";
 import type {
   AnalyzeResponse,
   Disclaimer,
-  ExplainClassesMode,
   HeatmapColormap,
   ModelInfo,
 } from "@/types/analysis";
@@ -52,7 +51,6 @@ export function RadiologyWorkspace() {
   // User selection & XAI configuration state
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [selectedModelId, setSelectedModelId] = useState<string>(DEFAULT_MODEL_ID);
-  const [explainClasses, setExplainClasses] = useState<ExplainClassesMode>("positive_or_top1");
   const [colormap, setColormap] = useState<HeatmapColormap>("inferno");
 
   // Viewer overlay controls (shared with keyboard shortcuts)
@@ -63,7 +61,6 @@ export function RadiologyWorkspace() {
   const [analysis, setAnalysis] = useState<AnalyzeResponse | null>(null);
   const [selectedPathology, setSelectedPathology] = useState<string>("Pleural Effusion");
   const [isAnalyzing, setIsAnalyzing] = useState<boolean>(false);
-  const [isUpgradingAll, setIsUpgradingAll] = useState<boolean>(false);
   const [inspectorUploadError, setInspectorUploadError] = useState<string | null>(null);
   const [apiError, setApiError] = useState<ApiErrorDisplay | null>(null);
 
@@ -156,10 +153,8 @@ export function RadiologyWorkspace() {
     async (params: {
       file: File;
       modelId: string;
-      explainMode: ExplainClassesMode;
       cmap: HeatmapColormap;
       preservePathology: string | null;
-      upgradingAll: boolean;
     }) => {
       analyzeAbortRef.current?.abort();
       const controller = new AbortController();
@@ -167,7 +162,6 @@ export function RadiologyWorkspace() {
       const seq = ++analyzeSeqRef.current;
 
       setIsAnalyzing(true);
-      setIsUpgradingAll(params.upgradingAll);
       setApiError(null);
       setInspectorUploadError(null);
 
@@ -175,7 +169,7 @@ export function RadiologyWorkspace() {
         const resp = await analyzeXRay({
           file: params.file,
           modelId: params.modelId,
-          explainClasses: params.explainMode,
+          explainClasses: "all",
           colormap: params.cmap,
           signal: controller.signal,
         });
@@ -192,13 +186,7 @@ export function RadiologyWorkspace() {
         const hasRequestedInPredictions =
           requested !== null && resp.predictions.some((p) => p.pathology === requested);
 
-        if (params.upgradingAll && hasRequestedInPredictions && requested) {
-          setSelectedPathology(requested);
-        } else if (
-          hasRequestedInPredictions &&
-          requested &&
-          (params.explainMode === "none" || Boolean(resp.explainability.heatmaps[requested]))
-        ) {
+        if (hasRequestedInPredictions && requested) {
           setSelectedPathology(requested);
         } else {
           setSelectedPathology(topPathology);
@@ -235,7 +223,6 @@ export function RadiologyWorkspace() {
       } finally {
         if (seq === analyzeSeqRef.current) {
           setIsAnalyzing(false);
-          setIsUpgradingAll(false);
         }
       }
     },
@@ -248,13 +235,11 @@ export function RadiologyWorkspace() {
       void executeAnalysis({
         file,
         modelId: selectedModelId,
-        explainMode: explainClasses,
         cmap: colormap,
         preservePathology: null,
-        upgradingAll: false,
       });
     },
-    [colormap, executeAnalysis, explainClasses, selectedModelId],
+    [colormap, executeAnalysis, selectedModelId],
   );
 
   const handleSelectModel = (nextModelId: string) => {
@@ -264,25 +249,8 @@ export function RadiologyWorkspace() {
       void executeAnalysis({
         file: selectedFile,
         modelId: nextModelId,
-        explainMode: explainClasses,
         cmap: colormap,
         preservePathology: selectedPathology,
-        upgradingAll: false,
-      });
-    }
-  };
-
-  const handleExplainClassesChange = (nextMode: ExplainClassesMode) => {
-    if (nextMode === explainClasses) return;
-    setExplainClasses(nextMode);
-    if (selectedFile) {
-      void executeAnalysis({
-        file: selectedFile,
-        modelId: selectedModelId,
-        explainMode: nextMode,
-        cmap: colormap,
-        preservePathology: selectedPathology,
-        upgradingAll: false,
       });
     }
   };
@@ -294,36 +262,16 @@ export function RadiologyWorkspace() {
       void executeAnalysis({
         file: selectedFile,
         modelId: selectedModelId,
-        explainMode: explainClasses,
         cmap: nextColormap,
         preservePathology: selectedPathology,
-        upgradingAll: false,
       });
     }
   };
 
-  const handleSelectPathology = useCallback(
-    (pathology: string) => {
-      setSelectedPathology(pathology);
-      if (
-        analysis &&
-        !analysis.explainability.heatmaps[pathology] &&
-        explainClasses === "positive_or_top1" &&
-        selectedFile
-      ) {
-        setExplainClasses("all");
-        void executeAnalysis({
-          file: selectedFile,
-          modelId: selectedModelId,
-          explainMode: "all",
-          cmap: colormap,
-          preservePathology: pathology,
-          upgradingAll: true,
-        });
-      }
-    },
-    [analysis, colormap, executeAnalysis, explainClasses, selectedFile, selectedModelId],
-  );
+  const handleSelectPathology = useCallback((pathology: string) => {
+    setSelectedPathology(pathology);
+    setShowOverlay(true);
+  }, []);
 
   const handleHeaderUpload = (file: File) => {
     const err = validateClientXRayFile(file, locale);
@@ -340,10 +288,8 @@ export function RadiologyWorkspace() {
     void executeAnalysis({
       file: selectedFile,
       modelId: selectedModelId,
-      explainMode: explainClasses,
       cmap: colormap,
       preservePathology: selectedPathology,
-      upgradingAll: false,
     });
   };
 
@@ -418,8 +364,6 @@ export function RadiologyWorkspace() {
         onSelectModel={handleSelectModel}
         onTriggerUpload={() => headerInputRef.current?.click()}
         isBusy={isAnalyzing}
-        explainClasses={explainClasses}
-        onExplainClassesChange={handleExplainClassesChange}
         colormap={colormap}
         onColormapChange={handleColormapChange}
       />
@@ -551,7 +495,6 @@ export function RadiologyWorkspace() {
                 thresholdStrategy={analysis.inference_metadata.threshold_strategy}
                 selectedPathology={selectedPathology}
                 onSelectPathology={handleSelectPathology}
-                isUpgradingAll={isUpgradingAll}
               />
 
               <DescriptionPanel
