@@ -490,7 +490,6 @@ export function RadiologyWorkspace() {
             <XRayDropzone
               activeFilename={selectedFile?.name ?? null}
               isLoading={isAnalyzing}
-              onTriggerUpload={() => headerInputRef.current?.click()}
               onFileSelected={handleFileSelected}
             />
           )}
@@ -629,10 +628,6 @@ export function RadiologyWorkspace() {
                   <span>{t.shortcutG}</span>
                   <span>{t.shortcutDigits}</span>
                 </div>
-              </div>
-
-              <div className="mt-auto border-t border-[#222225] px-4 py-2.5 font-mono text-[10px] text-[#71717A]">
-                {t.ramPrivacyFooter}
               </div>
             </div>
           )}

@@ -256,7 +256,6 @@ export const UI_COPY = {
     consentAccept: "Akceptuję i przechodzę do analizy",
 
     standbyStatus: "BRAK AKTYWNEGO BADANIA",
-    loadRadiographBtn: "Wczytaj radiogram (PNG / JPEG)",
 
     backendLoading: "Łączenie z usługą inferencji · ładowanie wag sieci neuronowych...",
     backendOfflinePrefix: "Brak połączenia z usługą FastAPI pod adresem",
@@ -296,7 +295,6 @@ export const UI_COPY = {
     shortcutH: "[H] Mapa ciepła",
     shortcutG: "[G] Siatka 6 stref",
     shortcutDigits: "[1–5] Wybór klasy",
-    ramPrivacyFooter: "Przetwarzanie w pamięci RAM · brak zapisu na dysk",
 
     errUnsupportedFile: (name: string) =>
       `Nieobsługiwany plik „${name}”. Obsługiwane są wyłącznie zdjęcia RTG w formacie PNG i JPEG.`,
@@ -336,7 +334,6 @@ export const UI_COPY = {
     consentAccept: "Acknowledge & Enter Workstation",
 
     standbyStatus: "NO ACTIVE STUDY",
-    loadRadiographBtn: "Load Radiograph (PNG / JPEG)",
 
     backendLoading: "Connecting to inference service · loading neural network weights...",
     backendOfflinePrefix: "Unable to reach FastAPI service at",
@@ -376,7 +373,6 @@ export const UI_COPY = {
     shortcutH: "[H] Heatmap",
     shortcutG: "[G] 6-Zone Grid",
     shortcutDigits: "[1–5] Select Class",
-    ramPrivacyFooter: "In-memory processing · zero disk storage",
 
     errUnsupportedFile: (name: string) =>
       `Unsupported file "${name}". Only PNG and JPEG chest radiographs are supported.`,

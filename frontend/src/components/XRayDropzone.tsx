@@ -8,14 +8,12 @@ import { cn } from "@/lib/utils";
 interface XRayDropzoneProps {
   activeFilename: string | null;
   isLoading: boolean;
-  onTriggerUpload: () => void;
   onFileSelected: (file: File) => void;
 }
 
 export function XRayDropzone({
   activeFilename,
   isLoading,
-  onTriggerUpload,
   onFileSelected,
 }: XRayDropzoneProps) {
   const { locale, t } = useLanguage();
@@ -69,24 +67,11 @@ export function XRayDropzone({
 
       <div
         data-testid="xray-dropzone"
-        className="relative z-10 flex max-w-xl flex-col items-center bg-black/80 px-6 py-5 text-center"
+        className="relative z-10 flex max-w-xl flex-col items-center bg-black/80 px-6 py-4 text-center"
       >
         <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#71717A]">
           {t.standbyStatus}
         </p>
-
-        <button
-          type="button"
-          disabled={isLoading}
-          data-testid="standby-upload-btn"
-          onClick={onTriggerUpload}
-          className={cn(
-            "mt-4 border border-[#3F3F46] bg-[#111113] px-5 py-2.5 text-xs font-medium text-[#F4F4F5] transition hover:border-[#F4F4F5] hover:bg-[#18181B]",
-            isLoading && "cursor-wait opacity-50",
-          )}
-        >
-          {t.loadRadiographBtn}
-        </button>
 
         {activeFilename && (
           <span className="mt-3 border border-[#222225] bg-[#111113] px-2 py-0.5 font-mono text-[10px] text-[#A1A1AA]">

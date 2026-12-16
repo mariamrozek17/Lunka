@@ -91,15 +91,16 @@ test.describe("Lunka PACS Workstation End-to-End Flow", () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/", { waitUntil: "networkidle" });
 
-    // a. Direct-to-Workstation Startup: standby viewport only (no consent modal or preset strip)
+    // a. Direct-to-Workstation Startup: minimal standby viewport without center button or sidebar footer
     await expect(page.getByTestId("disclaimer-consent-modal")).toHaveCount(0);
     await expect(page.getByTestId("study-preset-select")).toHaveCount(0);
     await expect(page.getByTestId("sample-preset-effusion")).toHaveCount(0);
+    await expect(page.getByTestId("standby-upload-btn")).toHaveCount(0);
     await expect(page.getByTestId("workspace-empty-state")).toBeVisible();
     await expect(page.getByTestId("workspace-empty-state")).toContainText("BRAK AKTYWNEGO BADANIA");
-    await expect(page.getByTestId("standby-upload-btn")).toContainText("Wczytaj radiogram (PNG / JPEG)");
     await expect(page.getByTestId("standby-pathology-list")).toContainText("ZAKRES OCENIANYCH KLAS · 5");
     await expect(page.getByTestId("standby-pathology-list")).toContainText("PRÓG 43.0%");
+    await expect(page.locator("aside")).not.toContainText("Przetwarzanie w pamięci RAM");
 
     // Verify PL <-> EN standby switching via unified <select> before loading study
     const langSelect = page.getByTestId("lang-select");
@@ -107,9 +108,9 @@ test.describe("Lunka PACS Workstation End-to-End Flow", () => {
     await langSelect.selectOption("en");
     await expect(langSelect).toHaveValue("en");
     await expect(page.getByTestId("workspace-empty-state")).toContainText("NO ACTIVE STUDY");
-    await expect(page.getByTestId("standby-upload-btn")).toContainText("Load Radiograph (PNG / JPEG)");
     await expect(page.getByTestId("standby-pathology-list")).toContainText("TARGET PATHOLOGIES · 5");
     await expect(page.getByTestId("standby-pathology-list")).toContainText("THR 43.0%");
+    await expect(page.locator("aside")).not.toContainText("In-memory processing");
 
     await langSelect.selectOption("pl");
     await expect(langSelect).toHaveValue("pl");
@@ -343,7 +344,7 @@ test.describe("Lunka PACS Workstation End-to-End Flow", () => {
     await expect(page.getByTestId("model-select")).toContainText("Ładowanie modeli...");
 
     // Standby viewport and header dropdowns respond immediately without main-thread lockup
-    await expect(page.getByTestId("standby-upload-btn")).toBeVisible();
+    await expect(page.getByTestId("header-upload-btn")).toBeVisible();
     await page.getByTestId("explain-mode-select").selectOption("all");
     await expect(page.getByTestId("explain-mode-select")).toHaveValue("all");
     await page.getByTestId("colormap-select").selectOption("turbo");
