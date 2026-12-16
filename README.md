@@ -1,123 +1,88 @@
-# LUNKA — Chest X-Ray Neural Network PACS Analysis Workstation
+# LUNKA
 
-> **MANDATORY RESEARCH & EDUCATIONAL DISCLAIMER:**  
-> This software is an experimental academic research prototype developed for thesis evaluation. It is **NOT** a certified medical diagnostic device (not FDA-cleared or EU MDR CE-marked) and must **NEVER** be used for clinical triage, diagnosis, treatment selection, or patient care. Uploaded radiographs are processed strictly in volatile memory and are never persisted to disk.
+LUNKA is a web application for chest X-ray analysis using neural networks (*"Aplikacja wspomagająca analizę obrazów RTG klatki piersiowej z wykorzystaniem sieci neuronowych"*), developed as an engineering thesis project. It pairs a FastAPI inference service with a Next.js viewer to classify frontal chest radiographs, calibrate class probabilities, and render Grad-CAM++ localization maps.
 
----
+This software is a research and educational prototype and is not a certified medical diagnostic device.
 
-## 1. Overview & Key Capabilities
+## What It Does
 
-**Lunka** is an end-to-end machine learning pipeline and full-stack web workstation designed to classify frontal chest radiographs across five core CheXpert pathologies (`Atelectasis`, `Cardiomegaly`, `Consolidation`, `Edema`, `Pleural Effusion`), calibrate confidence probabilities, and render spatial Grad-CAM++ explainability maps.
+- Performs multi-label classification across 5 CheXpert competition pathologies (`Atelectasis`, `Cardiomegaly`, `Consolidation`, `Edema`, `Pleural Effusion`).
+- Serves two fine-tuned, calibrated backbones (`Swin-Tiny` and `DenseNet-121`) using Platt scaling and per-class Youden's J operating thresholds.
+- Generates per-class 512x512 Grad-CAM++ RGBA overlays mapped onto 6+1 radiological zones alongside deterministic PL/EN findings summaries.
+- Provides a single-screen PACS viewer with opacity control, `H` (heatmap toggle), `G` (6+1 zone grid), `1`-`5` (pathology selection) hotkeys, and PL/EN switching.
+- Validates uploaded PNG/JPEG radiographs (file magic bytes, pixel dimensions, basic OOD checks) and processes images strictly in volatile RAM without writing uploads to disk.
 
-### Monochrome PACS Workstation Features (`frontend/`)
-- **Calibrated Darkroom Lightbox (`#000000` Canvas):** Viewport-locked desktop split workstation (`lg:h-screen`) inspired by OHIF Viewer and Sectra PACS so the radiograph remains above the fold with zero scroll.
-- **Multi-Backbone Switching:** Switch dynamically between fine-tuned **Swin-Tiny ViT** (`0.872` valid / `0.823` internal Macro AUROC), fine-tuned **DenseNet-121 CNN** (`0.875` valid / `0.817` internal Macro AUROC), and **TorchXRayVision CheXpert Reference** (`0.828` valid AUROC).
-- **Real-Time Client-Side Grad-CAM++ Blending:** 512×512 geometry-aligned grayscale preview stacked with 512×512 transparent RGBA Grad-CAM++ overlays (`0%–100%` opacity slider, `H` heatmap toggle, `G` 6+1 radiological zone grid, `1`–`5` pathology hotkeys, and 4-corner DICOM telemetry HUD).
-- **Unified Findings Matrix & XAI Readout:** Sorted 5-pathology bars with exact white operating-threshold ticks (`Platt + Youden's J` vs. `Raw Sigmoid + XRV Native`), non-blocking OOD quality warnings (`COLOR_IMAGE_DETECTED`, `SUSPECTED_NON_CXR_OOD`, `LOW_RESOLUTION`), and deterministic XAI-grounded clinical text output with disclaimer-preserving copy.
-- **4-Layer Safety & Privacy Architecture:** Session consent modal (`sessionStorage`), non-dismissible regulatory top banner, `X-Medical-Disclaimer` HTTP response header + JSON payload enforcement, and in-memory multipart parsing (`MultiPartParser.spool_max_size` raised above the 15 MB upload ceiling).
+## Benchmark Summary
 
----
+Evaluation results on patient-disjoint CheXpert splits from [docs/thesis_results_summary.md](docs/thesis_results_summary.md):
 
-## 2. System Architecture
+| Model | Architecture | `internal_test` Macro AUROC (`N = 19,320`) | `gold_test_valid` Macro AUROC (`N = 202`) |
+| :--- | :--- | :---: | :---: |
+| `swin_tiny_chexpert` | Swin-Tiny (ViT) | `0.8229` | `0.8724` |
+| `densenet121_chexpert` | DenseNet-121 (CNN) | `0.8173` | `0.8750` |
+| `xrv_densenet121_chex` | TorchXRayVision (`XRV Ref`) | — | `0.8283` |
 
-```mermaid
-flowchart LR
-    UI["Next.js PACS Workstation<br/>(TypeScript + Tailwind + Zod)"] -->|"POST /api/v1/analyze<br/>multipart/form-data (<=15 MB)"| API["FastAPI Service<br/>(Disclaimer Middleware + In-Memory RAM Only)"]
-    API --> VAL["Image Validator & OOD Checks<br/>(PNG/JPEG Magic Bytes + HSV/Entropy)"]
-    VAL --> REG["Singleton ModelRegistry<br/>(Per-Model asyncio.Lock + ThreadPool)"]
-    REG --> INF["PyTorch Inference + Calibration<br/>(Swin-Tiny / DenseNet-121 / XRV)"]
-    REG --> CAM["Grad-CAM++ Engine<br/>(512x512 RGBA + 6-Zone Extraction)"]
-    INF --> DESC["Deterministic XAI Template Engine"]
-    CAM --> DESC
-    DESC -->|"JSON + Base64 PNGs + Disclaimer"| UI
-```
+`Swin-Tiny` and `DenseNet-121` are served in the live web application, while `XRV Ref` is included in offline evaluation benchmarks in [docs/thesis_results_summary.md](docs/thesis_results_summary.md) (`internal_test` is omitted for `XRV Ref` because its public weights were pre-trained on CheXpert `train.csv`).
 
-Detailed architectural design, ML methodology, statistical protocol, and thesis defense Q&A live in [`docs/PROJECT_DOCUMENTATION.md`](docs/PROJECT_DOCUMENTATION.md) and [`docs/thesis_results_summary.md`](docs/thesis_results_summary.md).
-
----
-
-## 3. Repository Layout
-
-```text
-c:\DEV\Lunka\
-├── docs/
-│   ├── PROJECT_DOCUMENTATION.md        # System architecture and ML design specification
-│   ├── thesis_results_summary.md       # Copy-ready benchmark, calibration & XAI tables
-│   └── figures/                        # Frozen ROC, PR, and reliability PNG figures
-├── ml/                                 # CheXpert splitting, training, calibration, DeLong & XAI
-├── backend/                            # FastAPI inference & Grad-CAM++ REST API + Dockerfile
-├── frontend/                           # Next.js monochrome PACS workstation + Dockerfile
-├── tests/
-│   ├── ml/                             # Split leakage, transforms, calibration, DeLong & Grad-CAM++ tests
-│   ├── backend/                        # Health/models, validation, OOD & 5-request concurrency tests
-│   └── e2e/analyze_flow.spec.ts        # Playwright end-to-end clinical browser tests
-├── docker-compose.yml                  # CPU-portable deployment profile
-├── docker-compose.gpu.yml              # NVIDIA RTX GPU passthrough override
-└── .env.example                        # Runtime configuration template
-```
-
----
-
-## 4. Dataset & Stanford AIMI DUA Compliance
-
-The primary training/evaluation dataset is **`CheXpert-v1.0-small`** (`~11.5 GB`). Under the Stanford AIMI Research Use Agreement:
-- Raw dataset files (`ml/data/raw/`), patient-level split CSVs (`ml/data/splits/*.csv`), and trained checkpoint weights (`ml/artifacts/checkpoints/**/*.pt`) are **gitignored** and must not be publicly redistributed.
-- Split integrity is verified via tracked SHA-256 digests (`ml/data/splits/split_checksums.sha256`).
-- The three local validation presets under `frontend/public/samples/` are intended strictly for local thesis demonstration and E2E testing (see [`frontend/public/samples/README.md`](frontend/public/samples/README.md) before publishing a public mirror).
-
----
-
-## 5. Quick Start (Local Development)
+## Running Locally
 
 ### Prerequisites
-- Python `3.11` with [`uv`](https://docs.astral.sh/uv/)
-- Node.js `>= 20` with [`pnpm`](https://pnpm.io/)
-- Frozen model checkpoints placed in `ml/artifacts/checkpoints/{densenet121_chexpert,swin_tiny_chexpert}/best.pt`
 
-### Setup & Run
+- Python `3.11` with `uv`
+- Node.js `20+` with `pnpm`
+- Trained checkpoints placed in `ml/artifacts/checkpoints/densenet121_chexpert/best.pt` and `ml/artifacts/checkpoints/swin_tiny_chexpert/best.pt` (excluded from Git; raw CheXpert data and split CSVs are also excluded under the Stanford AIMI DUA)
+
+Install dependencies and build the standalone frontend bundle once:
 
 ```powershell
-# 1. Install Python workspace dependencies (with PyTorch CUDA 12.8 index)
 uv sync --all-packages
-
-# 2. Install Frontend dependencies
 pnpm --dir frontend install --frozen-lockfile
+pnpm --dir frontend run build
+```
 
-# 3. Terminal 1 — Start FastAPI backend (http://localhost:8000)
+### Windows Quick Start
+
+Run `start_lunka.bat` from the repository root:
+
+```bat
+start_lunka.bat
+```
+
+This launches FastAPI (`http://127.0.0.1:8000`) and the Next.js standalone server (`http://127.0.0.1:3000`), waits for `/api/v1/health`, and opens the workstation in your browser.
+
+### Manual Start (Backend & Frontend)
+
+Terminal 1 — FastAPI backend:
+
+```powershell
 .venv\Scripts\python.exe -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000
+```
 
-# 4. Terminal 2 — Start Next.js PACS workstation (http://localhost:3000)
+Terminal 2 — Next.js frontend (standalone or development server):
+
+```powershell
+pnpm --dir frontend run start:standalone
+# or for hot-reload development:
 pnpm --dir frontend dev
 ```
 
-*(On Linux/macOS, substitute `.venv/bin/python` for `.venv\Scripts\python.exe`.)*
+To run both services in containers instead (with `ml/artifacts/` mounted read-only), use `docker compose up --build`.
 
----
+## Repository Layout
 
-## 6. Docker Deployment
+- `backend/`: FastAPI REST API (`GET /api/v1/health`, `GET /api/v1/models`, `POST /api/v1/analyze`), in-memory image/OOD validation, per-model locked inference registry, and deterministic report generator.
+- `frontend/`: Next.js App Router + TypeScript + Tailwind PACS workstation, Zod API schemas, Grad-CAM++ canvas overlay, and PL/EN localization.
+- `ml/`: Patient-level CheXpert splitting, Albumentations transforms, `DenseNet-121` / `Swin-Tiny` training, Platt calibration, DeLong tests, Grad-CAM++ utilities, and faithfulness audits.
+- `docs/`: Architecture specification (`PROJECT_DOCUMENTATION.md`), frozen benchmark tables (`thesis_results_summary.md`), and ROC/PR/reliability figures.
+- `tests/`: Python unit, leakage, calibration, concurrency, and live-GPU smoke tests (`tests/ml/`, `tests/backend/`) plus Playwright E2E browser tests (`tests/e2e/`).
 
-Model weights and frozen calibration JSONs under `ml/artifacts/` are **mounted read-only** at runtime rather than baked into container images.
-
-```powershell
-# CPU-portable profile (http://localhost:3000 -> http://localhost:8000)
-docker compose up --build -d
-
-# NVIDIA GPU profile (RTX 3060 / CUDA hosts with NVIDIA Container Toolkit)
-docker compose -f docker-compose.yml -f docker-compose.gpu.yml up --build -d
-
-# Stop stack
-docker compose down
-```
-
----
-
-## 7. Verification & Test Commands
+## Verification
 
 ```powershell
-# Python ML + Backend unit & concurrency tests
+# Python unit, ML, and backend tests
 .venv\Scripts\pytest.exe tests/ -q
 
-# Python lint
+# Python linter
 .venv\Scripts\ruff.exe check ml backend tests
 
 # Frontend typecheck, ESLint, and standalone production build
@@ -125,6 +90,6 @@ pnpm --dir frontend exec tsc --noEmit
 pnpm --dir frontend run lint
 pnpm --dir frontend run build
 
-# Playwright end-to-end clinical browser suite (auto-launches backend + standalone frontend)
+# Playwright E2E suite (auto-starts FastAPI and standalone Next.js)
 pnpm --dir frontend run test:e2e
 ```
