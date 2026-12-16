@@ -230,7 +230,7 @@ export const UI_COPY = {
 
     standbyStatus: "BRAK AKTYWNEGO BADANIA",
 
-    backendLoading: "Łączenie z usługą inferencji · ładowanie wag sieci neuronowych...",
+    backendLoading: "Ładowanie...",
     backendOfflinePrefix: "Brak połączenia z usługą FastAPI pod adresem",
     retryBtn: "Ponów",
 
@@ -295,7 +295,7 @@ export const UI_COPY = {
 
     standbyStatus: "NO ACTIVE STUDY",
 
-    backendLoading: "Connecting to inference service · loading neural network weights...",
+    backendLoading: "Loading...",
     backendOfflinePrefix: "Unable to reach FastAPI service at",
     retryBtn: "Retry",
 

@@ -353,7 +353,10 @@ export function RadiologyWorkspace() {
           data-testid="backend-loading-banner"
           className="flex items-center gap-2 border-b border-[#222225] bg-[#111113] px-4 py-1.5 font-mono text-[11px] text-[#A1A1AA]"
         >
-          <Loader2 className="h-3 w-3 animate-spin text-[#F59E0B]" />
+          <span
+            aria-hidden="true"
+            className="h-3 w-3 shrink-0 animate-spin rounded-full border-2 border-zinc-400 border-t-transparent"
+          />
           <span>{t.backendLoading}</span>
         </div>
       )}
