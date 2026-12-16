@@ -105,10 +105,23 @@ test.describe("Lunka PACS Workstation End-to-End Flow", () => {
     await page.getByTestId("lang-toggle-pl").click();
     await expect(page.getByTestId("workspace-empty-state")).toContainText("BRAK AKTYWNEGO BADANIA");
 
-    // Verify all 3 models loaded before running analysis
-    await expect(page.getByTestId("model-tab-swin_tiny_chexpert")).toBeEnabled();
-    await expect(page.getByTestId("model-tab-densenet121_chexpert")).toBeEnabled();
-    await expect(page.getByTestId("model-tab-xrv_densenet121_chex")).toBeEnabled();
+    // Verify header stays single-row at both 1440x900 and 1280x800
+    const headerHeight1440 = await page.locator("header").evaluate((el) => el.getBoundingClientRect().height);
+    expect(headerHeight1440).toBeLessThanOrEqual(48);
+
+    // Verify all 3 models loaded inside compact header dropdown before running analysis
+    const modelSelect = page.getByTestId("model-select");
+    await expect(modelSelect).toBeEnabled();
+    await expect(modelSelect).toContainText("Swin-Tiny");
+    await expect(modelSelect).toContainText("DenseNet-121");
+    await expect(modelSelect).toContainText("XRV Ref");
+    await expect(page.getByTestId("study-preset-select")).toBeVisible();
+    await expect(page.getByTestId("header-upload-btn")).toBeVisible();
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const headerHeight1280 = await page.locator("header").evaluate((el) => el.getBoundingClientRect().height);
+    expect(headerHeight1280).toBeLessThanOrEqual(48);
+    await page.setViewportSize({ width: 1440, height: 900 });
 
     // b. Radiograph & Grad-CAM++ Rendering: Effusion preset -> 512x512 non-black PNGs + zero scroll
     let analyzeCalls = 0;
@@ -183,13 +196,19 @@ test.describe("Lunka PACS Workstation End-to-End Flow", () => {
     expect(renderStats.heatmap?.naturalHeight).toBe(512);
     expect(renderStats.heatmap?.alphaMean).toBeGreaterThan(20);
 
-    // Default locale is Polish ("pl")
+    // Default locale is Polish ("pl") and removed chrome stays absent
     await expect(page.getByTestId("lang-toggle-pl")).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByTestId("study-preset-select")).toHaveValue("effusion");
+    await expect(page.getByTestId("replace-image-btn")).toHaveCount(0);
+    await expect(page.getByTestId("copy-report-btn")).toHaveCount(0);
+    await expect(page.getByTestId("toggle-overlay-btn")).toHaveText("MAPA CIEPŁA");
+    await expect(page.getByTestId("toggle-zone-grid-btn")).toHaveText("SIATKA 6 STREF");
     await expect(page.getByTestId("confidence-chart-panel")).toContainText("MACIERZ WYNIKÓW · 5 KLAS");
     await expect(page.getByTestId("finding-row-Pleural Effusion")).toContainText("Wysięk opłucnowy");
     await expect(page.locator('[data-testid^="finding-row-"]')).toHaveCount(5);
     await expect(page.getByTestId("description-panel")).toContainText("PODSUMOWANIE");
     await expect(page.getByTestId("description-panel")).toContainText("WNIOSKI");
+    await expect(page.getByTestId("description-panel")).not.toContainText("Ograniczenie:");
 
     // c. Interactive PACS Controls & Hotkeys
     const callsBeforeClientControls = analyzeCalls;
@@ -214,8 +233,11 @@ test.describe("Lunka PACS Workstation End-to-End Flow", () => {
     // Verify PL <-> EN toggle translates report & SVG zones instantly without backend calls
     await page.getByTestId("lang-toggle-en").click();
     await expect(page.getByTestId("lang-toggle-en")).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByTestId("toggle-overlay-btn")).toHaveText("Heatmap");
+    await expect(page.getByTestId("toggle-zone-grid-btn")).toHaveText("6-Zone Grid");
     await expect(page.getByTestId("description-panel")).toContainText("Automated Findings Summary");
     await expect(page.getByTestId("description-panel")).toContainText("Impression");
+    await expect(page.getByTestId("description-panel")).not.toContainText("Limitation:");
     await expect(zoneGrid).toContainText("CARDIOMEDIASTINAL");
 
     await page.getByTestId("lang-toggle-pl").click();
@@ -237,16 +259,19 @@ test.describe("Lunka PACS Workstation End-to-End Flow", () => {
     await page.keyboard.press("4");
     await expect(fourthRow).toHaveAttribute("aria-pressed", "true");
 
-    // d. Backbone Switching (including rapid consecutive switch race test)
+    // d. Backbone & Study Dropdown Switching (including rapid consecutive switch race test)
     const lightboxSection = page.locator("section").filter({ has: lightbox });
-    await page.getByTestId("model-tab-densenet121_chexpert").click();
-    await page.getByTestId("model-tab-xrv_densenet121_chex").click();
+    await modelSelect.selectOption("densenet121_chexpert");
+    await modelSelect.selectOption("xrv_densenet121_chex");
     await expect(page.getByTestId("calibration-method-badge")).toContainText("SUROWY");
     await expect(lightboxSection).toContainText("XRV_DENSENET121_CHEX");
 
-    await page.getByTestId("model-tab-swin_tiny_chexpert").click();
+    await modelSelect.selectOption("swin_tiny_chexpert");
     await expect(page.getByTestId("calibration-method-badge")).toContainText("PLATT");
     await expect(lightboxSection).toContainText("SWIN_TINY_CHEXPERT");
+
+    await page.getByTestId("study-preset-select").selectOption("normal");
+    await expect(page.getByTestId("study-preset-select")).toHaveValue("normal");
 
     // e. OOD & Validation Guards
     const colorPng = createSyntheticColorPngBuffer(128, 128);
@@ -259,15 +284,16 @@ test.describe("Lunka PACS Workstation End-to-End Flow", () => {
     const oodAlert = page.getByTestId("ood-warning-alert");
     await expect(oodAlert).toBeVisible();
     await expect(oodAlert).toContainText("COLOR_IMAGE_DETECTED");
+    await expect(page.getByTestId("study-preset-select")).toContainText("synthetic_color_ood.png");
 
-    // Non-image file upload via lightbox replace-file-input should show localized validation error cleanly
-    await page.getByTestId("replace-file-input").setInputFiles({
+    // Non-image file upload via unified header file input should show localized validation error cleanly
+    await page.getByTestId("xray-file-input").setInputFiles({
       name: "not_an_xray.txt",
       mimeType: "text/plain",
       buffer: Buffer.from("invalid binary text"),
     });
 
-    await expect(page.getByRole("alert").filter({ hasText: "Nieobsługiwany plik" })).toBeVisible();
+    await expect(page.getByTestId("upload-validation-error")).toContainText("Nieobsługiwany plik");
     await expect(lightbox).toBeVisible();
 
     expect(consoleErrors, `Console errors observed: ${consoleErrors.join(" | ")}`).toEqual([]);
@@ -303,7 +329,7 @@ test.describe("Lunka PACS Workstation End-to-End Flow", () => {
 
     // Non-blocking loading strip appears while /api/v1/models is still pending
     await expect(page.getByTestId("backend-loading-banner")).toBeVisible();
-    await expect(page.getByText("ŁADOWANIE MODELI...")).toBeVisible();
+    await expect(page.getByTestId("model-select")).toContainText("Ładowanie modeli...");
 
     // Standby viewport and header controls respond immediately without main-thread lockup
     await expect(page.getByTestId("standby-upload-btn")).toBeVisible();
@@ -327,9 +353,10 @@ test.describe("Lunka PACS Workstation End-to-End Flow", () => {
     failBootstrap = false;
     await page.getByTestId("retry-backend-btn").click();
     await expect(offlineBanner).toBeHidden();
-    await expect(page.getByTestId("model-tab-swin_tiny_chexpert")).toBeEnabled();
-    await expect(page.getByTestId("model-tab-densenet121_chexpert")).toBeEnabled();
-    await expect(page.getByTestId("model-tab-xrv_densenet121_chex")).toBeEnabled();
+    await expect(page.getByTestId("model-select")).toBeEnabled();
+    await expect(page.getByTestId("model-select")).toContainText("Swin-Tiny");
+    await expect(page.getByTestId("model-select")).toContainText("DenseNet-121");
+    await expect(page.getByTestId("model-select")).toContainText("XRV Ref");
 
     expect(pageErrors, `Uncaught page errors observed: ${pageErrors.join(" | ")}`).toEqual([]);
   });

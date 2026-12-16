@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useState } from "react";
 import { useLanguage } from "@/context/LanguageContext";
 import { SVG_ZONE_ITEMS, localizePathology } from "@/lib/i18n";
 import { validateClientXRayFile } from "@/lib/samples";
@@ -22,7 +22,6 @@ interface GradCamViewerProps {
   onToggleOverlay: () => void;
   showZoneGrid: boolean;
   onToggleZoneGrid: () => void;
-  isAnalyzing?: boolean;
   onUploadError?: (msg: string | null) => void;
   onReplaceFile: (file: File) => void;
 }
@@ -45,12 +44,10 @@ export function GradCamViewer({
   onToggleOverlay,
   showZoneGrid,
   onToggleZoneGrid,
-  isAnalyzing = false,
   onUploadError,
   onReplaceFile,
 }: GradCamViewerProps) {
   const { locale, t } = useLanguage();
-  const replaceInputRef = useRef<HTMLInputElement | null>(null);
   const [opacity, setOpacity] = useState<number>(68);
   const [isDragging, setIsDragging] = useState<boolean>(false);
 
@@ -91,21 +88,6 @@ export function GradCamViewer({
       }}
       className="relative flex flex-1 min-h-0 flex-col bg-black select-none"
     >
-      <input
-        ref={replaceInputRef}
-        type="file"
-        accept="image/png,image/jpeg,.png,.jpg,.jpeg"
-        data-testid="replace-file-input"
-        className="hidden"
-        onChange={(e) => {
-          const file = e.target.files?.[0];
-          if (file) {
-            handleFile(file);
-          }
-          e.target.value = "";
-        }}
-      />
-
       {/* Drag-over replacement feedback */}
       {isDragging && (
         <div className="pointer-events-none absolute inset-0 z-50 flex items-center justify-center border-2 border-dashed border-[#F4F4F5] bg-black/80">
@@ -331,16 +313,6 @@ export function GradCamViewer({
             )}
           >
             {t.toggleZoneGrid}
-          </button>
-
-          <button
-            type="button"
-            disabled={isAnalyzing}
-            data-testid="replace-image-btn"
-            onClick={() => replaceInputRef.current?.click()}
-            className="px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.08em] text-[#A1A1AA] transition hover:bg-[#111113] hover:text-[#F4F4F5] disabled:opacity-45"
-          >
-            {t.replaceImage}
           </button>
         </div>
       </div>

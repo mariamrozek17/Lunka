@@ -1,20 +1,18 @@
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useState } from "react";
 import { useLanguage } from "@/context/LanguageContext";
 import { PRESET_COPY } from "@/lib/i18n";
-import {
-  SAMPLE_PRESETS,
-  fetchSamplePresetFile,
-  validateClientXRayFile,
-} from "@/lib/samples";
+import { SAMPLE_PRESETS, validateClientXRayFile } from "@/lib/samples";
 import { cn } from "@/lib/utils";
-import type { SamplePreset } from "@/types/analysis";
 
 interface XRayDropzoneProps {
   activeFilename: string | null;
   activePresetId: string | null;
   isLoading: boolean;
+  loadingPresetId?: string | null;
+  onTriggerUpload: () => void;
+  onSelectPreset: (presetId: string) => void;
   onFileSelected: (file: File, presetId: string | null) => void;
 }
 
@@ -22,13 +20,14 @@ export function XRayDropzone({
   activeFilename,
   activePresetId,
   isLoading,
+  loadingPresetId = null,
+  onTriggerUpload,
+  onSelectPreset,
   onFileSelected,
 }: XRayDropzoneProps) {
   const { locale, t } = useLanguage();
-  const inputRef = useRef<HTMLInputElement | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [clientError, setClientError] = useState<string | null>(null);
-  const [loadingPresetId, setLoadingPresetId] = useState<string | null>(null);
 
   const handleFile = (file: File) => {
     const err = validateClientXRayFile(file, locale);
@@ -47,21 +46,6 @@ export function XRayDropzone({
     const dropped = e.dataTransfer.files?.[0];
     if (dropped) {
       handleFile(dropped);
-    }
-  };
-
-  const handlePresetClick = async (preset: SamplePreset) => {
-    if (isLoading || loadingPresetId) return;
-    setClientError(null);
-    setLoadingPresetId(preset.id);
-    const localizedLabel = PRESET_COPY[preset.id]?.[locale]?.label ?? preset.label;
-    try {
-      const file = await fetchSamplePresetFile(preset);
-      onFileSelected(file, preset.id);
-    } catch {
-      setClientError(t.presetFetchError(localizedLabel));
-    } finally {
-      setLoadingPresetId(null);
     }
   };
 
@@ -90,21 +74,6 @@ export function XRayDropzone({
         <div className="absolute inset-y-0 left-1/2 w-px bg-[#18181B]" />
       </div>
 
-      <input
-        ref={inputRef}
-        type="file"
-        accept="image/png,image/jpeg,.png,.jpg,.jpeg"
-        data-testid="xray-file-input"
-        className="hidden"
-        onChange={(e) => {
-          const file = e.target.files?.[0];
-          if (file) {
-            handleFile(file);
-          }
-          e.target.value = "";
-        }}
-      />
-
       <div
         data-testid="xray-dropzone"
         className="relative z-10 flex max-w-2xl flex-col items-center bg-black/80 px-6 py-5 text-center"
@@ -117,7 +86,7 @@ export function XRayDropzone({
           type="button"
           disabled={isLoading}
           data-testid="standby-upload-btn"
-          onClick={() => inputRef.current?.click()}
+          onClick={onTriggerUpload}
           className={cn(
             "mt-4 border border-[#3F3F46] bg-[#111113] px-5 py-2.5 text-xs font-medium text-[#F4F4F5] transition hover:border-[#F4F4F5] hover:bg-[#18181B]",
             isLoading && "cursor-wait opacity-50",
@@ -146,7 +115,7 @@ export function XRayDropzone({
                 type="button"
                 disabled={isLoading || Boolean(loadingPresetId)}
                 data-testid={`sample-preset-${preset.id}`}
-                onClick={() => void handlePresetClick(preset)}
+                onClick={() => onSelectPreset(preset.id)}
                 className={cn(
                   "whitespace-nowrap border px-2.5 py-1 font-mono text-[11px] transition",
                   isSelected

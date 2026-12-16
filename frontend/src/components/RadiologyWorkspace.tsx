@@ -35,7 +35,6 @@ import type {
   ExplainClassesMode,
   HeatmapColormap,
   ModelInfo,
-  SamplePreset,
 } from "@/types/analysis";
 
 const DEFAULT_MODEL_ID = "swin_tiny_chexpert";
@@ -75,7 +74,7 @@ export function RadiologyWorkspace() {
   const [inspectorUploadError, setInspectorUploadError] = useState<string | null>(null);
   const [apiError, setApiError] = useState<ApiErrorDisplay | null>(null);
 
-  const inspectorInputRef = useRef<HTMLInputElement | null>(null);
+  const headerInputRef = useRef<HTMLInputElement | null>(null);
   const analyzeAbortRef = useRef<AbortController | null>(null);
   const analyzeSeqRef = useRef<number>(0);
 
@@ -334,8 +333,9 @@ export function RadiologyWorkspace() {
     [analysis, colormap, executeAnalysis, explainClasses, selectedFile, selectedModelId],
   );
 
-  const handleInspectorPreset = async (preset: SamplePreset) => {
-    if (isAnalyzing || loadingPresetId) return;
+  const handleSelectPreset = async (presetId: string) => {
+    const preset = SAMPLE_PRESETS.find((item) => item.id === presetId);
+    if (!preset || isAnalyzing || loadingPresetId) return;
     setInspectorUploadError(null);
     setLoadingPresetId(preset.id);
     const localizedLabel = PRESET_COPY[preset.id]?.[locale]?.label ?? preset.label;
@@ -349,7 +349,7 @@ export function RadiologyWorkspace() {
     }
   };
 
-  const handleInspectorUpload = (file: File) => {
+  const handleHeaderUpload = (file: File) => {
     const err = validateClientXRayFile(file, locale);
     if (err) {
       setInspectorUploadError(err);
@@ -420,11 +420,31 @@ export function RadiologyWorkspace() {
 
   return (
     <div className="flex flex-1 min-h-0 flex-col bg-[#09090B]">
-      {/* 1. Ultra-Slim Top Workstation Chrome (~44px) */}
+      <input
+        ref={headerInputRef}
+        type="file"
+        accept="image/png,image/jpeg,.png,.jpg,.jpeg"
+        data-testid="xray-file-input"
+        className="hidden"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (file) {
+            handleHeaderUpload(file);
+          }
+          e.target.value = "";
+        }}
+      />
+
+      {/* 1. Consolidated Top Workstation Chrome (~44px) */}
       <ModelSelector
         models={models}
         selectedModelId={selectedModelId}
         onSelectModel={handleSelectModel}
+        activePresetId={activePresetId}
+        activeFilename={selectedFile?.name ?? analysis?.input_metadata.filename ?? null}
+        onSelectPreset={(presetId) => void handleSelectPreset(presetId)}
+        onTriggerUpload={() => headerInputRef.current?.click()}
+        isBusy={isAnalyzing || Boolean(loadingPresetId)}
         explainClasses={explainClasses}
         onExplainClassesChange={handleExplainClassesChange}
         colormap={colormap}
@@ -479,7 +499,6 @@ export function RadiologyWorkspace() {
               onToggleOverlay={() => setShowOverlay((prev) => !prev)}
               showZoneGrid={showZoneGrid}
               onToggleZoneGrid={() => setShowZoneGrid((prev) => !prev)}
-              isAnalyzing={isAnalyzing}
               onUploadError={setInspectorUploadError}
               onReplaceFile={(file) => handleFileSelected(file, null)}
             />
@@ -499,6 +518,9 @@ export function RadiologyWorkspace() {
               activeFilename={selectedFile?.name ?? null}
               activePresetId={activePresetId}
               isLoading={isAnalyzing}
+              loadingPresetId={loadingPresetId}
+              onTriggerUpload={() => headerInputRef.current?.click()}
+              onSelectPreset={(presetId) => void handleSelectPreset(presetId)}
               onFileSelected={handleFileSelected}
             />
           )}
@@ -509,75 +531,13 @@ export function RadiologyWorkspace() {
           aria-label="Clinical Findings Inspector"
           className="pacs-scroll flex w-full shrink-0 flex-col border-t border-[#222225] bg-[#09090B] lg:w-[430px] xl:w-[460px] lg:border-t-0 lg:border-l lg:overflow-y-auto"
         >
-          {/* Compact Top Preset / Upload Strip when radiograph is loaded */}
-          {analysis && (
-            <div className="border-b border-[#222225] bg-[#111113] px-4 py-2.5">
-              <div className="mb-1.5 flex items-center justify-between gap-2">
-                <span className="shrink-0 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#71717A]">
-                  {t.studyInputLabel}
-                </span>
-                <span className="min-w-0 truncate font-mono text-[10px] text-[#A1A1AA]">
-                  {selectedFile?.name ?? analysis.input_metadata.filename}
-                </span>
-              </div>
-              <div className="flex flex-wrap items-center gap-1.5">
-                {SAMPLE_PRESETS.map((preset) => {
-                  const isActive = activePresetId === preset.id;
-                  const isFetching = loadingPresetId === preset.id;
-                  const localizedPreset = PRESET_COPY[preset.id]?.[locale];
-                  const compactLabel = localizedPreset?.compactLabel ?? preset.label;
-                  return (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      title={localizedPreset?.subtitle ?? preset.subtitle}
-                      disabled={isAnalyzing || Boolean(loadingPresetId)}
-                      data-testid={`sample-preset-${preset.id}`}
-                      onClick={() => void handleInspectorPreset(preset)}
-                      className={cn(
-                        "flex-1 whitespace-nowrap rounded border px-2 py-1 font-mono text-[10px] transition",
-                        isActive
-                          ? "border-[#F4F4F5] bg-[#1F1F24] text-[#F4F4F5]"
-                          : "border-[#222225] bg-[#09090B] text-[#A1A1AA] hover:border-[#3F3F46] hover:text-[#F4F4F5]",
-                        (isAnalyzing || Boolean(loadingPresetId)) && "cursor-not-allowed opacity-50",
-                      )}
-                    >
-                      {isFetching ? "..." : compactLabel}
-                    </button>
-                  );
-                })}
-                <input
-                  ref={inspectorInputRef}
-                  type="file"
-                  accept="image/png,image/jpeg,.png,.jpg,.jpeg"
-                  data-testid="xray-file-input"
-                  className="hidden"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (file) {
-                      handleInspectorUpload(file);
-                    }
-                    e.target.value = "";
-                  }}
-                />
-                <button
-                  type="button"
-                  disabled={isAnalyzing}
-                  data-testid="inspector-upload-btn"
-                  onClick={() => inspectorInputRef.current?.click()}
-                  className="shrink-0 rounded border border-[#27272A] bg-[#18181B] px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.08em] text-[#F4F4F5] transition hover:border-[#52525B] disabled:opacity-50"
-                >
-                  {t.uploadBtn}
-                </button>
-              </div>
-              {inspectorUploadError && (
-                <p
-                  role="alert"
-                  className="mt-1.5 font-mono text-[10px] text-[#EF4444]"
-                >
-                  {inspectorUploadError}
-                </p>
-              )}
+          {inspectorUploadError && (
+            <div
+              role="alert"
+              data-testid="upload-validation-error"
+              className="border-b border-[#EF4444]/40 bg-[#1A0D0E] px-4 py-2 font-mono text-[11px] text-[#EF4444]"
+            >
+              {inspectorUploadError}
             </div>
           )}
 
