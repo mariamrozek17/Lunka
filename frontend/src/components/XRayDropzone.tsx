@@ -2,27 +2,20 @@
 
 import React, { useState } from "react";
 import { useLanguage } from "@/context/LanguageContext";
-import { PRESET_COPY } from "@/lib/i18n";
-import { SAMPLE_PRESETS, validateClientXRayFile } from "@/lib/samples";
+import { validateClientXRayFile } from "@/lib/samples";
 import { cn } from "@/lib/utils";
 
 interface XRayDropzoneProps {
   activeFilename: string | null;
-  activePresetId: string | null;
   isLoading: boolean;
-  loadingPresetId?: string | null;
   onTriggerUpload: () => void;
-  onSelectPreset: (presetId: string) => void;
-  onFileSelected: (file: File, presetId: string | null) => void;
+  onFileSelected: (file: File) => void;
 }
 
 export function XRayDropzone({
   activeFilename,
-  activePresetId,
   isLoading,
-  loadingPresetId = null,
   onTriggerUpload,
-  onSelectPreset,
   onFileSelected,
 }: XRayDropzoneProps) {
   const { locale, t } = useLanguage();
@@ -36,7 +29,7 @@ export function XRayDropzone({
       return;
     }
     setClientError(null);
-    onFileSelected(file, null);
+    onFileSelected(file);
   };
 
   const handleDrop = (e: React.DragEvent<HTMLElement>) => {
@@ -76,7 +69,7 @@ export function XRayDropzone({
 
       <div
         data-testid="xray-dropzone"
-        className="relative z-10 flex max-w-2xl flex-col items-center bg-black/80 px-6 py-5 text-center"
+        className="relative z-10 flex max-w-xl flex-col items-center bg-black/80 px-6 py-5 text-center"
       >
         <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#71717A]">
           {t.standbyStatus}
@@ -100,35 +93,6 @@ export function XRayDropzone({
             {activeFilename}
           </span>
         )}
-
-        <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
-          <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[#71717A]">
-            {t.referenceCasesLabel}
-          </span>
-          {SAMPLE_PRESETS.map((preset) => {
-            const isSelected = activePresetId === preset.id;
-            const isFetching = loadingPresetId === preset.id;
-            const localized = PRESET_COPY[preset.id]?.[locale];
-            return (
-              <button
-                key={preset.id}
-                type="button"
-                disabled={isLoading || Boolean(loadingPresetId)}
-                data-testid={`sample-preset-${preset.id}`}
-                onClick={() => onSelectPreset(preset.id)}
-                className={cn(
-                  "whitespace-nowrap border px-2.5 py-1 font-mono text-[11px] transition",
-                  isSelected
-                    ? "border-[#F4F4F5] bg-[#1F1F24] text-[#F4F4F5]"
-                    : "border-[#222225] bg-[#09090B] text-[#A1A1AA] hover:border-[#3F3F46] hover:text-[#F4F4F5]",
-                  (isLoading || Boolean(loadingPresetId)) && "cursor-not-allowed opacity-50",
-                )}
-              >
-                {isFetching ? t.presetLoading : (localized?.label ?? preset.label)}
-              </button>
-            );
-          })}
-        </div>
 
         {clientError && (
           <div

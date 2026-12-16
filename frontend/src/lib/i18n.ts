@@ -222,55 +222,11 @@ export const OOD_COPY: Record<
   },
 };
 
-export const PRESET_COPY: Record<
-  string,
-  Record<Locale, { label: string; compactLabel: string; subtitle: string }>
-> = {
-  effusion: {
-    pl: {
-      label: "Wysięk opłucnowy",
-      compactLabel: "Wysięk",
-      subtitle: "Wysięk opłucnowy",
-    },
-    en: {
-      label: "Pleural Effusion",
-      compactLabel: "Effusion",
-      subtitle: "Pleural Effusion",
-    },
-  },
-  cardiomegaly_edema: {
-    pl: {
-      label: "Kardiomegalia + Obrzęk",
-      compactLabel: "Kardio + Obrzęk",
-      subtitle: "Kardiomegalia / Obrzęk płuc",
-    },
-    en: {
-      label: "Cardiomegaly + Edema",
-      compactLabel: "Cardio + Edema",
-      subtitle: "Cardiomegaly / Edema",
-    },
-  },
-  normal: {
-    pl: {
-      label: "Prawidłowy obraz",
-      compactLabel: "Norma",
-      subtitle: "Brak badanych patologii",
-    },
-    en: {
-      label: "Normal Baseline",
-      compactLabel: "Normal",
-      subtitle: "No Target Finding",
-    },
-  },
-};
-
 export const UI_COPY = {
   pl: {
     headerAriaLabel: "Nagłówek stacji roboczej i wybór modelu",
     backboneGroupLabel: "Model diagnostyczny",
     loadingBackbones: "Ładowanie modeli...",
-    studySelectLabel: "Badanie referencyjne",
-    studyPlaceholder: "Badanie referencyjne...",
     scopeGroupLabel: "Zakres Grad-CAM++",
     scopeTop1Pos: "Top-1 / Dodatnie",
     scopeAll5: "Wszystkie 5",
@@ -301,9 +257,6 @@ export const UI_COPY = {
 
     standbyStatus: "BRAK AKTYWNEGO BADANIA",
     loadRadiographBtn: "Wczytaj radiogram (PNG / JPEG)",
-    referenceCasesLabel: "Przypadki referencyjne:",
-    presetLoading: "Wczytywanie...",
-    presetFetchError: (label: string) => `Nie udało się wczytać przypadku wzorcowego „${label}”.`,
 
     backendLoading: "Łączenie z usługą inferencji · ładowanie wag sieci neuronowych...",
     backendOfflinePrefix: "Brak połączenia z usługą FastAPI pod adresem",
@@ -354,8 +307,6 @@ export const UI_COPY = {
     headerAriaLabel: "Workstation Header and Model Controls",
     backboneGroupLabel: "Neural Network Backbone",
     loadingBackbones: "Loading models...",
-    studySelectLabel: "Reference Study",
-    studyPlaceholder: "Reference study...",
     scopeGroupLabel: "Grad-CAM++ Scope",
     scopeTop1Pos: "Top-1 / Pos",
     scopeAll5: "All 5",
@@ -386,9 +337,6 @@ export const UI_COPY = {
 
     standbyStatus: "NO ACTIVE STUDY",
     loadRadiographBtn: "Load Radiograph (PNG / JPEG)",
-    referenceCasesLabel: "Reference cases:",
-    presetLoading: "Loading...",
-    presetFetchError: (label: string) => `Failed to load sample radiograph "${label}".`,
 
     backendLoading: "Connecting to inference service · loading neural network weights...",
     backendOfflinePrefix: "Unable to reach FastAPI service at",

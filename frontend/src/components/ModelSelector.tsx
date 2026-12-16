@@ -1,8 +1,7 @@
 "use client";
 
 import { useLanguage } from "@/context/LanguageContext";
-import { PRESET_COPY, getShortModelLabel } from "@/lib/i18n";
-import { SAMPLE_PRESETS } from "@/lib/samples";
+import { getShortModelLabel, type Locale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import type {
   ExplainClassesMode,
@@ -14,9 +13,6 @@ interface ModelSelectorProps {
   models: ModelInfo[];
   selectedModelId: string;
   onSelectModel: (modelId: string) => void;
-  activePresetId: string | null;
-  activeFilename: string | null;
-  onSelectPreset: (presetId: string) => void;
   onTriggerUpload: () => void;
   isBusy?: boolean;
   explainClasses: ExplainClassesMode;
@@ -33,9 +29,6 @@ export function ModelSelector({
   models,
   selectedModelId,
   onSelectModel,
-  activePresetId,
-  activeFilename,
-  onSelectPreset,
   onTriggerUpload,
   isBusy = false,
   explainClasses,
@@ -45,8 +38,6 @@ export function ModelSelector({
   disabled = false,
 }: ModelSelectorProps) {
   const { locale, setLocale, t } = useLanguage();
-
-  const studySelectValue = activePresetId ?? (activeFilename ? "__custom__" : "");
 
   return (
     <header
@@ -58,43 +49,8 @@ export function ModelSelector({
         <span className="text-xs font-semibold tracking-[0.16em] text-[#F4F4F5]">LUNKA</span>
       </div>
 
-      {/* Right: Consolidated Study, Upload, Model, XAI Scope, Colormap & PL/EN Controls */}
+      {/* Right: Upload Button + Uniform Monochrome <select> Controls */}
       <div className="flex flex-wrap items-center justify-end gap-1.5 md:flex-nowrap lg:gap-2">
-        {/* Predefined Validation Study Dropdown */}
-        <select
-          aria-label={t.studySelectLabel}
-          data-testid="study-preset-select"
-          disabled={isBusy}
-          value={studySelectValue}
-          onChange={(e) => {
-            const val = e.target.value;
-            if (val && val !== "__custom__") {
-              onSelectPreset(val);
-            }
-          }}
-          className={cn(CONTROL_SELECT_CLASS, "max-w-[180px] truncate")}
-        >
-          {!activePresetId && !activeFilename && (
-            <option value="" disabled>
-              {t.studyPlaceholder}
-            </option>
-          )}
-          {!activePresetId && activeFilename && (
-            <option value="__custom__" disabled>
-              {activeFilename}
-            </option>
-          )}
-          {SAMPLE_PRESETS.map((preset) => {
-            const localized = PRESET_COPY[preset.id]?.[locale];
-            return (
-              <option key={preset.id} value={preset.id}>
-                {localized?.compactLabel ?? preset.label}
-              </option>
-            );
-          })}
-        </select>
-
-        {/* Single Upload Button */}
         <button
           type="button"
           disabled={isBusy}
@@ -105,7 +61,7 @@ export function ModelSelector({
           {t.uploadBtn}
         </button>
 
-        {/* Compact Model Dropdown */}
+        {/* Model Selector */}
         <select
           aria-label={t.backboneGroupLabel}
           data-testid="model-select"
@@ -137,39 +93,21 @@ export function ModelSelector({
           )}
         </select>
 
-        {/* Grad-CAM++ Scope Segmented Control */}
-        <div
-          role="group"
+        {/* Grad-CAM++ Scope Selector */}
+        <select
           aria-label={t.scopeGroupLabel}
-          className="inline-flex h-7 shrink-0 items-stretch divide-x divide-[#222225] rounded border border-[#222225] bg-[#111113]"
+          data-testid="explain-mode-select"
+          disabled={disabled}
+          value={explainClasses}
+          onChange={(e) => onExplainClassesChange(e.target.value as ExplainClassesMode)}
+          className={CONTROL_SELECT_CLASS}
         >
-          {(
-            [
-              { value: "positive_or_top1", label: t.scopeTop1Pos },
-              { value: "all", label: t.scopeAll5 },
-              { value: "none", label: t.scopeOff },
-            ] as const
-          ).map((opt) => (
-            <button
-              key={opt.value}
-              type="button"
-              disabled={disabled}
-              data-testid={`explain-mode-${opt.value}`}
-              onClick={() => onExplainClassesChange(opt.value)}
-              className={cn(
-                "whitespace-nowrap px-2 font-mono text-xs transition",
-                explainClasses === opt.value
-                  ? "bg-[#1F1F24] font-semibold text-[#F4F4F5]"
-                  : "text-[#71717A] hover:bg-[#18181B] hover:text-[#A1A1AA]",
-                disabled && "cursor-not-allowed opacity-45",
-              )}
-            >
-              {opt.label}
-            </button>
-          ))}
-        </div>
+          <option value="positive_or_top1">{t.scopeTop1Pos}</option>
+          <option value="all">{t.scopeAll5}</option>
+          <option value="none">{t.scopeOff}</option>
+        </select>
 
-        {/* Colormap Dropdown */}
+        {/* Colormap Selector */}
         <select
           aria-label={t.colormapAriaLabel}
           data-testid="colormap-select"
@@ -183,30 +121,17 @@ export function ModelSelector({
           <option value="jet">{t.colormaps.jet}</option>
         </select>
 
-        {/* PL | EN Language Switcher */}
-        <div
-          role="group"
+        {/* Language Selector */}
+        <select
           aria-label={t.languageGroupLabel}
-          className="inline-flex h-7 shrink-0 items-stretch divide-x divide-[#222225] rounded border border-[#222225] bg-[#111113]"
+          data-testid="lang-select"
+          value={locale}
+          onChange={(e) => setLocale(e.target.value as Locale)}
+          className={cn(CONTROL_SELECT_CLASS, "uppercase")}
         >
-          {(["pl", "en"] as const).map((lang) => (
-            <button
-              key={lang}
-              type="button"
-              data-testid={`lang-toggle-${lang}`}
-              aria-pressed={locale === lang}
-              onClick={() => setLocale(lang)}
-              className={cn(
-                "whitespace-nowrap px-2 font-mono text-xs uppercase transition",
-                locale === lang
-                  ? "bg-[#1F1F24] font-semibold text-[#F4F4F5]"
-                  : "text-[#71717A] hover:bg-[#18181B] hover:text-[#A1A1AA]",
-              )}
-            >
-              {lang.toUpperCase()}
-            </button>
-          ))}
-        </div>
+          <option value="pl">PL</option>
+          <option value="en">EN</option>
+        </select>
       </div>
     </header>
   );

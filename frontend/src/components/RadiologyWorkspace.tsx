@@ -12,7 +12,6 @@ import { XRayDropzone } from "@/components/XRayDropzone";
 import { useLanguage } from "@/context/LanguageContext";
 import {
   MODEL_OPERATING_THRESHOLDS,
-  PRESET_COPY,
   TARGET_PATHOLOGY_KEYS,
   localizePathology,
 } from "@/lib/i18n";
@@ -23,11 +22,7 @@ import {
   fetchHealth,
   fetchModels,
 } from "@/lib/api";
-import {
-  SAMPLE_PRESETS,
-  fetchSamplePresetFile,
-  validateClientXRayFile,
-} from "@/lib/samples";
+import { validateClientXRayFile } from "@/lib/samples";
 import { cn } from "@/lib/utils";
 import type {
   AnalyzeResponse,
@@ -56,7 +51,6 @@ export function RadiologyWorkspace() {
 
   // User selection & XAI configuration state
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [activePresetId, setActivePresetId] = useState<string | null>(null);
   const [selectedModelId, setSelectedModelId] = useState<string>(DEFAULT_MODEL_ID);
   const [explainClasses, setExplainClasses] = useState<ExplainClassesMode>("positive_or_top1");
   const [colormap, setColormap] = useState<HeatmapColormap>("inferno");
@@ -70,7 +64,6 @@ export function RadiologyWorkspace() {
   const [selectedPathology, setSelectedPathology] = useState<string>("Pleural Effusion");
   const [isAnalyzing, setIsAnalyzing] = useState<boolean>(false);
   const [isUpgradingAll, setIsUpgradingAll] = useState<boolean>(false);
-  const [loadingPresetId, setLoadingPresetId] = useState<string | null>(null);
   const [inspectorUploadError, setInspectorUploadError] = useState<string | null>(null);
   const [apiError, setApiError] = useState<ApiErrorDisplay | null>(null);
 
@@ -250,9 +243,8 @@ export function RadiologyWorkspace() {
   );
 
   const handleFileSelected = useCallback(
-    (file: File, presetId: string | null) => {
+    (file: File) => {
       setSelectedFile(file);
-      setActivePresetId(presetId);
       void executeAnalysis({
         file,
         modelId: selectedModelId,
@@ -333,22 +325,6 @@ export function RadiologyWorkspace() {
     [analysis, colormap, executeAnalysis, explainClasses, selectedFile, selectedModelId],
   );
 
-  const handleSelectPreset = async (presetId: string) => {
-    const preset = SAMPLE_PRESETS.find((item) => item.id === presetId);
-    if (!preset || isAnalyzing || loadingPresetId) return;
-    setInspectorUploadError(null);
-    setLoadingPresetId(preset.id);
-    const localizedLabel = PRESET_COPY[preset.id]?.[locale]?.label ?? preset.label;
-    try {
-      const file = await fetchSamplePresetFile(preset);
-      handleFileSelected(file, preset.id);
-    } catch {
-      setInspectorUploadError(t.presetFetchError(localizedLabel));
-    } finally {
-      setLoadingPresetId(null);
-    }
-  };
-
   const handleHeaderUpload = (file: File) => {
     const err = validateClientXRayFile(file, locale);
     if (err) {
@@ -356,7 +332,7 @@ export function RadiologyWorkspace() {
       return;
     }
     setInspectorUploadError(null);
-    handleFileSelected(file, null);
+    handleFileSelected(file);
   };
 
   const handleRetryAnalysis = () => {
@@ -440,11 +416,8 @@ export function RadiologyWorkspace() {
         models={models}
         selectedModelId={selectedModelId}
         onSelectModel={handleSelectModel}
-        activePresetId={activePresetId}
-        activeFilename={selectedFile?.name ?? analysis?.input_metadata.filename ?? null}
-        onSelectPreset={(presetId) => void handleSelectPreset(presetId)}
         onTriggerUpload={() => headerInputRef.current?.click()}
-        isBusy={isAnalyzing || Boolean(loadingPresetId)}
+        isBusy={isAnalyzing}
         explainClasses={explainClasses}
         onExplainClassesChange={handleExplainClassesChange}
         colormap={colormap}
@@ -500,7 +473,7 @@ export function RadiologyWorkspace() {
               showZoneGrid={showZoneGrid}
               onToggleZoneGrid={() => setShowZoneGrid((prev) => !prev)}
               onUploadError={setInspectorUploadError}
-              onReplaceFile={(file) => handleFileSelected(file, null)}
+              onReplaceFile={(file) => handleFileSelected(file)}
             />
           ) : isAnalyzing ? (
             <div
@@ -516,11 +489,8 @@ export function RadiologyWorkspace() {
           ) : (
             <XRayDropzone
               activeFilename={selectedFile?.name ?? null}
-              activePresetId={activePresetId}
               isLoading={isAnalyzing}
-              loadingPresetId={loadingPresetId}
               onTriggerUpload={() => headerInputRef.current?.click()}
-              onSelectPreset={(presetId) => void handleSelectPreset(presetId)}
               onFileSelected={handleFileSelected}
             />
           )}

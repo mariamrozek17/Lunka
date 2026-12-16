@@ -1,5 +1,11 @@
+import path from "node:path";
 import zlib from "node:zlib";
 import { expect, test } from "@playwright/test";
+
+const SAMPLE_EFFUSION_PATH = path.resolve(
+  __dirname,
+  "../../frontend/public/samples/sample_effusion.jpg",
+);
 
 /**
  * Build a minimal uncompressed valid RGB PNG buffer in memory for OOD color testing
@@ -85,37 +91,43 @@ test.describe("Lunka PACS Workstation End-to-End Flow", () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/", { waitUntil: "networkidle" });
 
-    // a. Direct-to-Workstation Startup: no blocking consent modal; clinical standby viewport visible
+    // a. Direct-to-Workstation Startup: standby viewport only (no consent modal or preset strip)
     await expect(page.getByTestId("disclaimer-consent-modal")).toHaveCount(0);
+    await expect(page.getByTestId("study-preset-select")).toHaveCount(0);
+    await expect(page.getByTestId("sample-preset-effusion")).toHaveCount(0);
     await expect(page.getByTestId("workspace-empty-state")).toBeVisible();
     await expect(page.getByTestId("workspace-empty-state")).toContainText("BRAK AKTYWNEGO BADANIA");
     await expect(page.getByTestId("standby-upload-btn")).toContainText("Wczytaj radiogram (PNG / JPEG)");
-    await expect(page.getByTestId("sample-preset-effusion")).toContainText("Wysięk opłucnowy");
     await expect(page.getByTestId("standby-pathology-list")).toContainText("ZAKRES OCENIANYCH KLAS · 5");
     await expect(page.getByTestId("standby-pathology-list")).toContainText("PRÓG 43.0%");
 
-    // Verify PL <-> EN standby switching before loading study
-    await page.getByTestId("lang-toggle-en").click();
+    // Verify PL <-> EN standby switching via unified <select> before loading study
+    const langSelect = page.getByTestId("lang-select");
+    await expect(langSelect).toHaveValue("pl");
+    await langSelect.selectOption("en");
+    await expect(langSelect).toHaveValue("en");
     await expect(page.getByTestId("workspace-empty-state")).toContainText("NO ACTIVE STUDY");
     await expect(page.getByTestId("standby-upload-btn")).toContainText("Load Radiograph (PNG / JPEG)");
-    await expect(page.getByTestId("sample-preset-effusion")).toContainText("Pleural Effusion");
     await expect(page.getByTestId("standby-pathology-list")).toContainText("TARGET PATHOLOGIES · 5");
     await expect(page.getByTestId("standby-pathology-list")).toContainText("THR 43.0%");
 
-    await page.getByTestId("lang-toggle-pl").click();
+    await langSelect.selectOption("pl");
+    await expect(langSelect).toHaveValue("pl");
     await expect(page.getByTestId("workspace-empty-state")).toContainText("BRAK AKTYWNEGO BADANIA");
 
     // Verify header stays single-row at both 1440x900 and 1280x800
     const headerHeight1440 = await page.locator("header").evaluate((el) => el.getBoundingClientRect().height);
     expect(headerHeight1440).toBeLessThanOrEqual(48);
 
-    // Verify all 3 models loaded inside compact header dropdown before running analysis
+    // Verify all uniform header controls are present and enabled before running analysis
     const modelSelect = page.getByTestId("model-select");
+    const explainSelect = page.getByTestId("explain-mode-select");
     await expect(modelSelect).toBeEnabled();
     await expect(modelSelect).toContainText("Swin-Tiny");
     await expect(modelSelect).toContainText("DenseNet-121");
     await expect(modelSelect).toContainText("XRV Ref");
-    await expect(page.getByTestId("study-preset-select")).toBeVisible();
+    await expect(explainSelect).toBeEnabled();
+    await expect(explainSelect).toHaveValue("positive_or_top1");
     await expect(page.getByTestId("header-upload-btn")).toBeVisible();
 
     await page.setViewportSize({ width: 1280, height: 800 });
@@ -123,7 +135,7 @@ test.describe("Lunka PACS Workstation End-to-End Flow", () => {
     expect(headerHeight1280).toBeLessThanOrEqual(48);
     await page.setViewportSize({ width: 1440, height: 900 });
 
-    // b. Radiograph & Grad-CAM++ Rendering: Effusion preset -> 512x512 non-black PNGs + zero scroll
+    // b. Radiograph & Grad-CAM++ Rendering: Upload effusion X-ray -> 512x512 non-black PNGs + zero scroll
     let analyzeCalls = 0;
     page.on("request", (req) => {
       if (req.url().includes("/api/v1/analyze") && req.method() === "POST") {
@@ -131,7 +143,7 @@ test.describe("Lunka PACS Workstation End-to-End Flow", () => {
       }
     });
 
-    await page.getByTestId("sample-preset-effusion").click();
+    await page.getByTestId("xray-file-input").setInputFiles(SAMPLE_EFFUSION_PATH);
 
     const lightbox = page.getByTestId("gradcam-lightbox");
     await expect(lightbox).toBeVisible();
@@ -197,8 +209,7 @@ test.describe("Lunka PACS Workstation End-to-End Flow", () => {
     expect(renderStats.heatmap?.alphaMean).toBeGreaterThan(20);
 
     // Default locale is Polish ("pl") and removed chrome stays absent
-    await expect(page.getByTestId("lang-toggle-pl")).toHaveAttribute("aria-pressed", "true");
-    await expect(page.getByTestId("study-preset-select")).toHaveValue("effusion");
+    await expect(langSelect).toHaveValue("pl");
     await expect(page.getByTestId("replace-image-btn")).toHaveCount(0);
     await expect(page.getByTestId("copy-report-btn")).toHaveCount(0);
     await expect(page.getByTestId("toggle-overlay-btn")).toHaveText("MAPA CIEPŁA");
@@ -230,9 +241,9 @@ test.describe("Lunka PACS Workstation End-to-End Flow", () => {
     await expect(zoneGrid).toContainText("ŚRÓDPIERSIE");
     expect(analyzeCalls).toBe(callsBeforeClientControls);
 
-    // Verify PL <-> EN toggle translates report & SVG zones instantly without backend calls
-    await page.getByTestId("lang-toggle-en").click();
-    await expect(page.getByTestId("lang-toggle-en")).toHaveAttribute("aria-pressed", "true");
+    // Verify PL <-> EN dropdown toggle translates report & SVG zones instantly without backend calls
+    await langSelect.selectOption("en");
+    await expect(langSelect).toHaveValue("en");
     await expect(page.getByTestId("toggle-overlay-btn")).toHaveText("Heatmap");
     await expect(page.getByTestId("toggle-zone-grid-btn")).toHaveText("6-Zone Grid");
     await expect(page.getByTestId("description-panel")).toContainText("Automated Findings Summary");
@@ -240,15 +251,16 @@ test.describe("Lunka PACS Workstation End-to-End Flow", () => {
     await expect(page.getByTestId("description-panel")).not.toContainText("Limitation:");
     await expect(zoneGrid).toContainText("CARDIOMEDIASTINAL");
 
-    await page.getByTestId("lang-toggle-pl").click();
-    await expect(page.getByTestId("lang-toggle-pl")).toHaveAttribute("aria-pressed", "true");
+    await langSelect.selectOption("pl");
+    await expect(langSelect).toHaveValue("pl");
     await expect(page.getByTestId("description-panel")).toContainText("AUTOMATYCZNE PODSUMOWANIE WYNIKÓW");
     await expect(zoneGrid).toContainText("ŚRÓDPIERSIE");
     expect(analyzeCalls).toBe(callsBeforeClientControls);
 
-    // Click Consolidation row (or press hotkey 4) to trigger lazy explain_classes="all" upgrade
+    // Click Consolidation row (or press hotkey 4) to trigger lazy explain_classes="all" upgrade via scope dropdown
     await page.getByTestId("finding-row-Consolidation").click();
     await expect(page.getByTestId("finding-row-Consolidation")).toHaveAttribute("aria-pressed", "true");
+    await expect(explainSelect).toHaveValue("all");
     await expect(heatmapImg).toHaveAttribute(
       "alt",
       "Nakładka mapy ciepła Grad-CAM++ dla: Konsolidacja",
@@ -259,8 +271,11 @@ test.describe("Lunka PACS Workstation End-to-End Flow", () => {
     await page.keyboard.press("4");
     await expect(fourthRow).toHaveAttribute("aria-pressed", "true");
 
-    // d. Backbone & Study Dropdown Switching (including rapid consecutive switch race test)
+    // d. Backbone & Scope Dropdown Switching (including rapid consecutive switch race test)
     const lightboxSection = page.locator("section").filter({ has: lightbox });
+    await explainSelect.selectOption("positive_or_top1");
+    await expect(explainSelect).toHaveValue("positive_or_top1");
+
     await modelSelect.selectOption("densenet121_chexpert");
     await modelSelect.selectOption("xrv_densenet121_chex");
     await expect(page.getByTestId("calibration-method-badge")).toContainText("SUROWY");
@@ -269,9 +284,6 @@ test.describe("Lunka PACS Workstation End-to-End Flow", () => {
     await modelSelect.selectOption("swin_tiny_chexpert");
     await expect(page.getByTestId("calibration-method-badge")).toContainText("PLATT");
     await expect(lightboxSection).toContainText("SWIN_TINY_CHEXPERT");
-
-    await page.getByTestId("study-preset-select").selectOption("normal");
-    await expect(page.getByTestId("study-preset-select")).toHaveValue("normal");
 
     // e. OOD & Validation Guards
     const colorPng = createSyntheticColorPngBuffer(128, 128);
@@ -284,7 +296,6 @@ test.describe("Lunka PACS Workstation End-to-End Flow", () => {
     const oodAlert = page.getByTestId("ood-warning-alert");
     await expect(oodAlert).toBeVisible();
     await expect(oodAlert).toContainText("COLOR_IMAGE_DETECTED");
-    await expect(page.getByTestId("study-preset-select")).toContainText("synthetic_color_ood.png");
 
     // Non-image file upload via unified header file input should show localized validation error cleanly
     await page.getByTestId("xray-file-input").setInputFiles({
@@ -331,9 +342,10 @@ test.describe("Lunka PACS Workstation End-to-End Flow", () => {
     await expect(page.getByTestId("backend-loading-banner")).toBeVisible();
     await expect(page.getByTestId("model-select")).toContainText("Ładowanie modeli...");
 
-    // Standby viewport and header controls respond immediately without main-thread lockup
+    // Standby viewport and header dropdowns respond immediately without main-thread lockup
     await expect(page.getByTestId("standby-upload-btn")).toBeVisible();
-    await page.getByTestId("explain-mode-all").click();
+    await page.getByTestId("explain-mode-select").selectOption("all");
+    await expect(page.getByTestId("explain-mode-select")).toHaveValue("all");
     await page.getByTestId("colormap-select").selectOption("turbo");
     await expect(page.getByTestId("colormap-select")).toHaveValue("turbo");
 
